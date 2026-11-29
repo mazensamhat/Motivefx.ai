@@ -224,14 +224,14 @@ export const MODULES: Record<string, EntityPageContent> = {
     slug: "sports",
     title: "Sports Betting Analytics & Line Intelligence",
     metaDescription:
-      "AI sports betting analytics — line movement, sharp action, model edges, and MotiveFX intelligence for serious bettors.",
+      "Sports analytics — available bookmaker odds, line movement, source limitations, and MotiveFX research context.",
     kicker: "Sports betting",
-    lead: "Lines move for a reason. MotiveFX tracks sharp vs public money, injury-driven repricing, and model divergence so you bet with context, not gut feel.",
+    lead: "MotiveFX compares available bookmaker odds and line movement, with source and freshness labels where available. Odds-derived consensus is not observed betting ticket or money-flow data.",
     sections: [
       {
         heading: "Line movement intelligence",
         paragraphs: [
-          "See when books move numbers against public ticket count — a classic sharp signal. MotiveFX timestamps moves and tags likely catalysts.",
+          "Compare available bookmaker odds and timestamped line observations. These comparisons do not establish who placed bets, public ticket counts, or actual money-flow splits.",
         ],
       },
       {
