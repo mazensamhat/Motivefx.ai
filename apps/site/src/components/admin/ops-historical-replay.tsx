@@ -11,6 +11,7 @@ type Job = {
   status: string;
   asOfTimestamp: string;
   signalsEvaluated: number;
+  signalStanceAgreement?: number | null;
   directionAccuracy: number | null;
   error: string | null;
   createdAt: string;
@@ -22,19 +23,20 @@ export function OpsHistoricalReplay() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [queuing, setQueuing] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setLoadError(null);
     try {
       const res = await fetch("/api/admin/replay", { cache: "no-store" });
-      if (!res.ok) throw new Error("Failed to load replay");
+      if (!res.ok) throw new Error("Replay history is unavailable. Refresh to retry.");
       const body = (await res.json()) as { periods: Period[]; jobs: Job[] };
       setPeriods(body.periods);
       setJobs(body.jobs);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Load failed");
+    } catch {
+      setLoadError("Replay history is unavailable. Refresh to retry.");
     } finally {
       setLoading(false);
     }
@@ -46,6 +48,7 @@ export function OpsHistoricalReplay() {
 
   const queue = async (periodKey: string) => {
     setQueuing(periodKey);
+    setActionError(null);
     try {
       const res = await fetch("/api/admin/replay", {
         method: "POST",
@@ -59,7 +62,7 @@ export function OpsHistoricalReplay() {
       await load();
       window.setTimeout(() => void load(), 2000);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Enqueue failed");
+      setActionError(e instanceof Error ? e.message : "Enqueue failed");
     } finally {
       setQueuing(null);
     }
@@ -85,7 +88,7 @@ export function OpsHistoricalReplay() {
         </div>
       </header>
 
-      {error ? <p className="admin-error-banner">{error}</p> : null}
+      {actionError ? <p role="alert" className="admin-error-banner">{actionError}</p> : null}
 
       <section className="ops-card">
         <div className="ops-provider-grid">
@@ -111,32 +114,46 @@ export function OpsHistoricalReplay() {
 
       <section className="ops-card" style={{ marginTop: 16 }}>
         <h3 style={{ marginBottom: 12 }}>Recent jobs</h3>
-        {jobs.length === 0 ? (
+        {loading ? (
+          <p className="ops-muted">Loading replay history…</p>
+        ) : loadError ? (
+          <p role="alert" className="admin-error-banner">{loadError}</p>
+        ) : jobs.length === 0 ? (
           <p className="ops-muted">No replay jobs yet. Queue a period above.</p>
         ) : (
           <div className="ops-table-wrap">
+            <p className="ops-muted">
+              Signal-stance agreement compares the as-of and next recorded Motive Signals for up to
+              40 symbols. It is the percentage of checked symbols where both signals are at least 55,
+              or both are below 55. Realized market returns and predictive accuracy are not measured.
+            </p>
             <table className="ops-table">
               <thead>
                 <tr>
                   <th>Period</th>
                   <th>Status</th>
                   <th>Signals</th>
-                  <th>Direction accuracy</th>
+                  <th>Signal-stance agreement</th>
                   <th>Created</th>
                 </tr>
               </thead>
               <tbody>
-                {jobs.map((j) => (
-                  <tr key={j.id}>
-                    <td>{j.periodLabel}</td>
-                    <td>{j.status}</td>
-                    <td>{j.signalsEvaluated}</td>
-                    <td>
-                      {j.directionAccuracy != null ? `${j.directionAccuracy}%` : j.error ?? "—"}
-                    </td>
-                    <td className="mono">{j.createdAt.slice(0, 19)}</td>
-                  </tr>
-                ))}
+                {jobs.map((j) => {
+                  const agreement = j.signalStanceAgreement === undefined
+                    ? j.directionAccuracy
+                    : j.signalStanceAgreement;
+                  return (
+                    <tr key={j.id}>
+                      <td>{j.periodLabel}</td>
+                      <td>{j.status}</td>
+                      <td>{j.signalsEvaluated}</td>
+                      <td>
+                        {agreement != null ? `${agreement}%` : j.error ?? "—"}
+                      </td>
+                      <td className="mono">{j.createdAt.slice(0, 19)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
