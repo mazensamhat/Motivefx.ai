@@ -17,14 +17,10 @@ export const REPLAY_PERIODS = [
 ] as const;
 
 export async function listReplayJobs(limit = 20) {
-  try {
-    return await prisma.opsReplayJob.findMany({
-      orderBy: { createdAt: "desc" },
-      take: limit,
-    });
-  } catch {
-    return [];
-  }
+  return prisma.opsReplayJob.findMany({
+    orderBy: { createdAt: "desc" },
+    take: limit,
+  });
 }
 
 export async function enqueueReplayJob(input: {
@@ -100,7 +96,7 @@ export async function runReplayJob(jobId: string): Promise<void> {
       else neutral += 1;
     }
 
-    // Direction accuracy proxy: compare as-of snapshot vs next available after asOf (when present)
+    // Signal-stance agreement: compare stored signals, without measuring market-price outcomes.
     let checked = 0;
     let agreed = 0;
     for (const s of evaluated.slice(0, 40)) {
