@@ -84,7 +84,8 @@ export function ChiefOfFinancePanel({ open, onClose, activeTab, onNavigate, init
   const body = <div className="chief-overlay" role="presentation" onClick={onClose}>
     <aside ref={panelRef} className="chief-panel glass-panel chief-panel-enter" role="dialog" aria-modal="true" aria-labelledby="chief-title" onClick={(e) => e.stopPropagation()}>
       <header className="chief-header">
-        <div className="chief-header-copy"><span className="chief-kicker"><Sparkles size={14} aria-hidden /> MotiveFX</span><h2 id="chief-title">Your A.I. Chief of Finance</h2><p className="chief-sub">{subtitleForTab(activeTab)}</p></div>
+        <div className="chief-header-copy"><span className="chief-kicker"><Sparkles size={14} aria-hidden /> MotiveFX</span><h2 id="chief-title">Your A.I. Chief of Finance</h2><p className="chief-sub">{subtitleForTab(activeTab)}</p>
+          <a href="mailto:support@motivefx.ai?subject=MotiveFX%20support">Contact MotiveFX support by email</a></div>
         <button type="button" className="btn-icon chief-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </header>
       {(authError || accessError) && (!isAuthenticated || !unlocked) ? <div className="chief-locked" role="alert"><p>{authError || accessError}</p><p>Ask Motive cannot verify access yet. Your question is retained.</p><button type="button" className="btn" onClick={() => { if (authError) void refreshUser(); else void refreshAccess(); }}>Retry account check</button></div> : loading ? <div className="chief-locked" role="status">Checking your access…</div> : !isAuthenticated ? (
