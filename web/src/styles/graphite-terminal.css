@@ -84,3 +84,9 @@
 :root[data-color-theme] .theme-picker .theme-toggle { padding:0; min-height:20px; width:20px; border:0!important; background:transparent!important; border-radius:2px!important; transform:none; }
 .theme-picker option,.theme-picker optgroup { color:var(--text); background:var(--bg-panel); }
 @media(max-width:740px) { .theme-picker { padding:5px; gap:4px; } .theme-picker select { font-size:.6rem; max-width:95px; } }
+@media(max-width:740px) {
+  :root[data-color-theme] .workspace-header-top { display:grid; grid-template-columns:30px minmax(0,1fr); gap:8px; }
+  :root[data-color-theme] .workspace-header-right { justify-content:flex-end; gap:5px; min-width:0; }
+  :root[data-color-theme] .mobile-header-monitor { flex:0 1 70px; max-width:70px; min-width:0; white-space:normal; text-align:center; font-size:.5rem; line-height:1.35; padding:4px; }
+  .theme-picker select { max-width:85px; }
+}
