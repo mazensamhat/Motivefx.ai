@@ -4,13 +4,15 @@ import { APPEARANCE_LABELS, appearanceSnapshot, applyAppearance, subscribeAppear
 
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribeAppearance, appearanceSnapshot, () => "midnight-rose" as const);
-  return <label className="theme-picker">
-    {theme.startsWith("light-") ? <Sun size={15} aria-hidden="true"/> : <Moon size={15} aria-hidden="true"/>}
+  const light=theme.startsWith("light-");
+  const counterpart:Appearance=theme.endsWith("copper")?(light?"dark-copper":"light-copper"):(light?"midnight-rose":"light-rose");
+  return <div className="theme-picker">
+    <button type="button" className="theme-toggle" aria-label={`Switch to ${light?"dark":"light"} mode`} title={`Switch to ${light?"dark":"light"} mode`} onClick={()=>applyAppearance(counterpart,true)}>{light?<Moon size={14} aria-hidden="true"/>:<Sun size={14} aria-hidden="true"/>}</button>
     <select aria-label="Workspace theme" value={theme} onChange={event=>applyAppearance(event.target.value as Appearance,true)}>
       <optgroup label="Dark themes"><option value="midnight-rose">{APPEARANCE_LABELS["midnight-rose"]}</option><option value="dark-copper">{APPEARANCE_LABELS["dark-copper"]}</option></optgroup>
       <optgroup label="Light themes"><option value="light-rose">{APPEARANCE_LABELS["light-rose"]}</option><option value="light-copper">{APPEARANCE_LABELS["light-copper"]}</option></optgroup>
     </select>
-  </label>;
+  </div>;
 }
 
 /** Reuse the existing brand mark with a transparent matte and palette-aware tint. */

@@ -51,7 +51,7 @@ RESP = {
 STORAGE = """() => {const storage=()=>{const d={};return {getItem:k=>d[k]??null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>delete d[k]}};Object.defineProperty(document,'cookie',{value:'',writable:true});Object.defineProperty(window,'localStorage',{value:storage()});Object.defineProperty(window,'sessionStorage',{value:storage()});}"""
 INIT = """localStorage.setItem('motivefx_age_verified','1');localStorage.setItem('motivefx_profile_done','1');localStorage.setItem('motivefx_gen_cohort','millennial');localStorage.setItem('motivefx_intel_tour_seen','1');localStorage.setItem('motivefx_theme','light');sessionStorage.setItem('motivefx_platform_setup_dismissed','1');"""
 FETCH = """(values)=>{window.__qaResponses=values;window.__qaRequests=[];window.fetch=async(u,init)=>{const path=new URL(String(u),'https://local.qa').pathname;window.__qaRequests.push(path);let v=values[path];if(!v){if(/platform/.test(path))v={prefs:{},modules:{}};else if(/alerts|journal|watchlist/.test(path))v={items:[],entries:[],alerts:[],unreadCount:0};else if(/pulse/.test(path))v={badges:{}};else if(/activity/.test(path))v={items:[{id:'qa-activity',symbol:'QA',actor:'QA example institution',side:'buy',amountUsd:50000,shares:100,price:50,note:'Controlled source context for responsive verification, not actual trading data.',timestamp:'2026-10-02T04:00:00Z',amountCrypto:2,from:'QA wallet',to:'QA exchange',venue:'QA'}],total:1};else if(/portfolio/.test(path))v={holdings:[{symbol:/crypto/.test(path)?'BTC':'NVDA',shares:2,amount:2,avg_cost:50}],books:[]};else if(/positions/.test(path))v={positions:[{id:'qa-position',market:'QA long event question for responsive layout testing',pick:'Yes',category:'Sports',stake:0,yes_price:57,status:'open',created_at:'2026-10-02T04:00:00Z'}]};else if(/bets/.test(path))v={bets:[{id:'qa-bet',matchup:'Chicago Blackhawks @ Utah Mammoth',pick:'Utah',odds:'-114',sportsbook:'QA book',sport:'icehockey_nhl',stake:0,status:'open',created_at:'2026-10-02T04:00:00Z'}]};else if(/news/.test(path))v={items:[{id:'qa-news',headline:'QA: A long headline tests wrapping in the market news and events panel',summary:'Controlled test content, not a real news report. '.repeat(5),source:'QA',category:'market',impact:'medium',publishedAt:'2026-10-02T04:00:00Z',tags:['QA']}]};}return Response.json(v??{error:'QA unavailable fixture'},{status:v?200:503});};}"""
-SELECTORS = '.terminal-main,.v2-home,.v2-pro-legacy,.phase2-intel,.institutional-panel,.market-workspace-content,.grid-2,.phase2-card,.or-board,.market-workspace-hero,.card,.activity-panel,.mf-stat-row,.mf-item-card,.chief-panel,.glossary-modal'
+SELECTORS = '.terminal-main,.v2-home,.v2-pro-legacy,.phase2-intel,.institutional-panel,.market-workspace-content,.grid-2,.phase2-card,.or-board,.market-workspace-hero,.card,.activity-panel,.mf-stat-row,.mf-item-card,.chief-panel,.glossary-modal,.research-shell,.research-stats,.research-today-grid,.research-hero,.research-tabs,.theme-picker'
 CHECK = """(selectors)=>{const v=document.documentElement.clientWidth;return [...document.querySelectorAll(selectors)].flatMap(e=>{const r=e.getBoundingClientRect();if(!r.width)return [];return r.right>v+2||r.left< -2||r.width>v+2||e.scrollWidth>e.clientWidth+2?[{class:e.className,right:Math.round(r.right),left:Math.round(r.left),width:Math.round(r.width),client:e.clientWidth,scroll:e.scrollWidth}]:[]})}"""
 TABS = ['home', 'stocks', 'crypto', 'penny', 'betting', 'predictions']
 TAB_TITLES = dict(stocks='Stocks', crypto='Crypto', penny='Pink Sheets', betting='Sports', predictions='Predictions')
@@ -80,6 +80,9 @@ def render(browser, width, mode):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.add_init_script('(' + STORAGE + ')();' + INIT + (f"window.__MOTIVEFX_NATIVE_PLATFORM__='{mode}';" if mode != 'web' else '') + '(' + FETCH + ')(' + json.dumps(RESP) + ');')
     page.goto('https://local.qa/terminal/')
+    # Legacy market tools now sit behind an explicit disclosure below Today.
+    page.wait_for_selector('.research-shell', timeout=5000)
+    page.locator('#research-market-tools > summary').click()
     page.wait_for_selector('.or-board', timeout=5000)
     page.wait_for_timeout(180)
     page.evaluate('(url)=>document.querySelectorAll("img[src*=motivefx-logo]").forEach(img=>img.src=url)', LOGO)
@@ -116,11 +119,9 @@ def main():
                 for tab in TABS:
                     if tab != 'home':
                         navigate(page, tab)
-                    for theme in ['light','dark']:
-                        current = page.evaluate('document.documentElement.dataset.colorTheme')
-                        if current != theme:
-                            page.locator('.theme-toggle').evaluate('(e)=>e.click()')
-                        assert page.evaluate('document.documentElement.dataset.colorTheme') == theme
+                    for theme in ['midnight-rose','dark-copper','light-rose','light-copper']:
+                        page.get_by_role('combobox',name='Workspace theme').select_option(theme)
+                        assert page.evaluate('document.documentElement.dataset.palette') == theme
                         case = dict(mode=mode, width=width, tab=tab, theme=theme)
                         bounds(page, case)
                         assert not errors, errors
