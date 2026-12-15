@@ -1,4 +1,5 @@
 import { prisma } from "@motivefx/database";
+import {refreshResearchMissions} from "@/lib/terminal/research-missions";
 import { buildHomeBriefing } from "@/lib/terminal/home-briefing";
 import { evaluateWatchAgents, normalizePrefs } from "@/lib/terminal/engines";
 import type { ConsensusBreak, ProbabilityView } from "@/lib/terminal/engines";
@@ -41,7 +42,8 @@ export async function GET(request: Request) {
     try {
       const prefs = normalizePrefs(JSON.parse(row.prefsJson || "{}"));
       const watchAgents = (prefs.watchAgents ?? []).filter((agent) => agent.enabled);
-      return watchAgents.length ? [{ userId: row.userId, watchAgents }] : [];
+      const missions=prefs.researchMissions ?? [];
+      return watchAgents.length || missions.some(m=>m.status==="active"||m.status==="paused") ? [{ userId: row.userId, watchAgents, prefsJson:row.prefsJson, hasMissions:missions.length>0 }] : [];
     } catch {
       return [];
     }
@@ -90,7 +92,8 @@ export async function GET(request: Request) {
   for (let start = 0; start < configured.length; start += 20) {
     const batch = configured.slice(start, start + 20);
     const results = await Promise.allSettled(
-      batch.map(async ({ userId, watchAgents }) => {
+      batch.map(async ({ userId, watchAgents, prefsJson, hasMissions }) => {
+        if(hasMissions)await refreshResearchMissions(userId,prefsJson,Array.isArray(briefing.opportunities)?briefing.opportunities:[]);
         const alerts = evaluateWatchAgents(watchAgents, { probabilityViews, consensusBreaks });
         if (!alerts.length) return { evaluated: watchAgents.length, triggered: 0 };
         await upsertAlerts(

@@ -310,7 +310,7 @@ export async function buildHomeBriefing(opts: {
   const now = new Date();
   const uid = opts.userId ?? null;
   const contextPromise = isEphemeralUserId(uid) ? Promise.resolve(null) : withFeedTimeout(loadHomeUserContext(uid as string), null, 3500);
-  const prefsPromise = withFeedTimeout(getIntelPrefs(uid), null, 1500);
+  const prefsPromise = withFeedTimeout(getIntelPrefs(uid,{strict:true}), null, 1500);
   const period = getBriefingPeriod(now);
   const name = (opts.displayName ?? "Trader").split(/\s+/)[0];
   const greeting = formatBriefingGreeting(period, name);
@@ -632,6 +632,8 @@ export async function buildHomeBriefing(opts: {
     themeWatchlist,
     alertRules: intelPrefs?.alertRules ?? [],
     watchAgents: intelPrefs?.watchAgents ?? [],
+    researchMissions: intelPrefs?.researchMissions ?? [],
+    researchMissionsStatus: isEphemeralUserId(uid)?"anonymous":intelPrefs?"available":"unavailable",
     audioBriefingScript: [
       `Market confidence looks ${densityWord}, with a MotiveFX score of ${score} out of 100.`,
       topOpportunitySummary,

@@ -6,6 +6,7 @@ import { test } from "node:test";
 const harnessKey = "__motiveWatchAgentsCronTest";
 const harness = {
   active: {},
+  refreshResearchMissions:async()=>0,
   prisma: {
     signalSnapshot: { findFirst: (...args) => harness.active.prisma.signalSnapshot?.findFirst(...args) ?? { recordedAt: new Date() } },
     marketDnaSnapshot: { findFirst: (...args) => harness.active.prisma.marketDnaSnapshot?.findFirst(...args) ?? { recordedAt: new Date() } },
@@ -25,7 +26,7 @@ let routeSource = stripTypeScriptTypes(
   await readFile(new URL("../apps/site/src/app/api/cron/watch-agents/route.ts", import.meta.url), "utf8")
 );
 routeSource = routeSource.replace(/import[\s\S]*?from ["'][^"']+["'];/g, "");
-routeSource = `const { prisma, buildHomeBriefing, evaluateWatchAgents, normalizePrefs, upsertAlerts, flushSignalEvidencePersistence } = globalThis.${harnessKey};\n${routeSource}`;
+routeSource = `const { prisma, buildHomeBriefing, evaluateWatchAgents, normalizePrefs, upsertAlerts, flushSignalEvidencePersistence, refreshResearchMissions } = globalThis.${harnessKey};\n${routeSource}`;
 
 const { GET } = await import(`data:text/javascript;base64,${Buffer.from(routeSource).toString("base64")}`);
 

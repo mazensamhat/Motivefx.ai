@@ -12,7 +12,7 @@ const key=Symbol.for('motivefx.notification-route-fixture');
 const dependencies={}; globalThis[key]=dependencies;
 async function loadRoute(name) {
   let source=await readFile(new URL(`../src/app/api/${name}/route.ts`,import.meta.url),'utf8');
-  source=source.replace(/^import .*;\n/gm,'');
+  source=source.replace(/^import .*;\r?\n/gm,'');
   source=`const {${Object.keys(dependencies).join(',')}} = globalThis[Symbol.for('motivefx.notification-route-fixture')];\n${source}`;
   return import(`data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString('base64')}#${Math.random()}`);
 }

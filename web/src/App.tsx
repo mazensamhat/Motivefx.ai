@@ -142,7 +142,7 @@ export default function App() {
   if (legalPage === "forgot-password") return <Suspense fallback={<LoadingSurface />}><ForgotPasswordPage /></Suspense>;
   if (legalPage === "reset-password") return <Suspense fallback={<LoadingSurface />}><ResetPasswordPage token={resetToken} /></Suspense>;
   if (legacyAdminView) return <Suspense fallback={<LoadingSurface />}><AdminDashboard /></Suspense>;
-  return <div className="app app-terminal" data-theme={TAB_TO_BRAND[activeTab]}>
+  return <div className="app app-terminal" data-theme={TAB_TO_BRAND[activeTab]} data-workspace={activeTab}>
     {!isAuthenticated && !SITE_EMBED && !authLoading && !authError && <div className="launch-banner">
       <span>Create a free account to secure your data before launch.</span><button type="button" className="btn btn-annual-cta" onClick={() => openAuth("register")}>Get started</button>
     </div>}

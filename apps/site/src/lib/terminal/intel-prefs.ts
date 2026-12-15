@@ -31,7 +31,10 @@ export async function getIntelPrefs(userId: string | null | undefined, opts: { s
 }
 
 export async function saveIntelPrefs(userId: string, prefs: IntelPrefs): Promise<IntelPrefs> {
-  const existing = await getIntelPrefs(userId, { strict: true });
+  const row = userId && userId!=="demo" && !userId.startsWith("u_") ? await prisma.userIntelPref.findUnique({where:{userId}}) : null;
+  const raw=row?JSON.parse(row.prefsJson):{};
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new Error("Saved intelligence preferences are unavailable.");
+  const existing = normalizePrefs(raw);
   const merged: IntelPrefs = {
     ...existing,
     ...prefs,
@@ -39,13 +42,17 @@ export async function saveIntelPrefs(userId: string, prefs: IntelPrefs): Promise
     portfolioBooks: prefs.portfolioBooks ?? existing.portfolioBooks,
   };
   const normalized = normalizePrefs(merged);
+  // Mission history is server-owned; ordinary watch/preference saves cannot replace it.
+  normalized.researchMissions = existing.researchMissions ?? [];
   if (!userId || userId === "demo" || userId.startsWith("u_")) {
     return normalized;
   }
-  await prisma.userIntelPref.upsert({
-      where: { userId },
-      create: { userId, prefsJson: JSON.stringify(normalized) },
-      update: { prefsJson: JSON.stringify(normalized) },
-  });
+  // A compare-and-swap protects edits from the hourly researcher and other open windows.
+  if(row){
+    const saved=await prisma.userIntelPref.updateMany({where:{userId,prefsJson:row.prefsJson},data:{prefsJson:JSON.stringify(normalized)}});
+    if(saved.count!==1)throw new Error("Preferences changed in another window. Refresh and retry.");
+  }else{
+    await prisma.userIntelPref.create({data:{userId,prefsJson:JSON.stringify(normalized)}});
+  }
   return normalized;
 }

@@ -267,6 +267,8 @@ export interface MarketGenome {
 }
 
 export interface HomeBriefing {
+  researchMissions?: import("../../packages/shared/src/research-missions").ResearchMission[];
+  researchMissionsStatus?: "available"|"unavailable"|"anonymous";
   marketData?: {collectedAt:string;ageSeconds:number;coverage:Array<{module:string;available:boolean}>;qualityNote:string};
   greeting: string;
   greetingName?: string | null;

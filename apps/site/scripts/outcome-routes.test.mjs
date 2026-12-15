@@ -11,7 +11,7 @@ globalThis[dependencyKey] = dependencies;
 
 async function loadRoute(path) {
   let source = await readFile(new URL(path, import.meta.url), 'utf8');
-  source = source.replace(/^import .* from "@\/lib\/(admin|api|ops\/outcomes)";\n/gm, '');
+  source = source.replace(/^import .* from "@\/lib\/(admin|api|ops\/outcomes)";\r?\n/gm, '');
   source = `const { requireAdmin, forbidden, json, serverError, unauthorized, buildCalibrationFromOutcomes, evaluatePendingOutcomes } = globalThis[Symbol.for("motivefx.outcome-routes-test.dependencies")];\n${source}`;
   return import(`data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString('base64')}#${Math.random()}`);
 }

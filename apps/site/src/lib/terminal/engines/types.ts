@@ -171,6 +171,7 @@ export type PortfolioBooksState = Partial<
 >;
 
 export interface IntelPrefs {
+  researchMissions?: import("../../../../../../packages/shared/src/research-missions").ResearchMission[];
   themeWatchlist: ThemeWatchItem[];
   alertRules: SignalAlertRule[];
   /** User-authored multi-condition monitoring rules. */
