@@ -72,7 +72,8 @@
 .research-legacy-tools { border-top:1px solid var(--border-soft); color:var(--text-muted); font-size:.75rem; }
 .research-legacy-tools>summary { cursor:pointer; padding:16px 0; }
 .research-legacy-tools>summary>span { float:right; color:var(--text-dim); font-size:.65rem; }
-.research-legacy-content { display:grid; gap:18px; }
+.research-legacy-content { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; min-width:0; }
+.research-legacy-tools,.research-legacy-content>* { min-width:0; max-width:100%; }
 .v2-home:has(.research-shell[data-pane="missions"])>.research-legacy-tools,.v2-home:has(.research-shell[data-pane="evidence"])>.research-legacy-tools { display:none; }
 @media(max-width:740px) {
   .research-hero { flex-direction:row; align-items:flex-start; padding:5px 0 15px; gap:12px; }
