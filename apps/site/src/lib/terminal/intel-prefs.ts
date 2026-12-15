@@ -49,7 +49,7 @@ export async function saveIntelPrefs(userId: string, prefs: IntelPrefs): Promise
   }
   // A compare-and-swap protects edits from the hourly researcher and other open windows.
   if(row){
-    const saved=await prisma.userIntelPref.updateMany({where:{userId,prefsJson:row.prefsJson},data:{prefsJson:JSON.stringify(normalized)}});
+    const saved=await prisma.userIntelPref.updateMany({where:{userId,prefsJson:row.prefsJson},data:{prefsJson:JSON.stringify({...raw,...normalized})}});
     if(saved.count!==1)throw new Error("Preferences changed in another window. Refresh and retry.");
   }else{
     await prisma.userIntelPref.create({data:{userId,prefsJson:JSON.stringify(normalized)}});

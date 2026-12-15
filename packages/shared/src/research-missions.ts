@@ -66,12 +66,12 @@ export function createResearchMission(input:unknown,id:string,now=new Date()):Re
 export function matchingMissionEvidence(mission:ResearchMission,evidence:ResearchEvidence[]):ResearchEvidence[] {
   return evidence.filter(item=>(mission.market==="all"||mission.market===item.market)&&mission.terms.some(term=>words(`${item.symbol} ${item.summary}`).includes(words(term)))).slice(0,3);
 }
-export function evaluateResearchMissions(missions:ResearchMission[],opportunities:unknown[],now=new Date()):{missions:ResearchMission[];changed:boolean;updates:number} {
+export function evaluateResearchMissions(missions:ResearchMission[],opportunities:unknown[],now=new Date(),accountUpdatesToday=0):{missions:ResearchMission[];changed:boolean;updates:number} {
   const evidence=opportunities.map(evidenceFromOpportunity).filter((e):e is ResearchEvidence=>!!e&&e.freshness==="fresh"&&!!e.observedAt&&now.getTime()-Date.parse(e.observedAt)<=15*60000&&Date.parse(e.observedAt)<=now.getTime()+60000);
   const day=now.toISOString().slice(0,10);
   let updates=0,changed=false;
   const todayCount=(m:ResearchMission)=>m.updateDay===day&&m.updatesToday!=null?m.updatesToday:m.events.filter(e=>e.kind==="evidence"&&e.at.startsWith(day)).length;
-  let remaining=Math.max(0,DAILY_RESEARCH_UPDATES-missions.reduce((sum,m)=>sum+todayCount(m),0));
+  let remaining=Math.max(0,DAILY_RESEARCH_UPDATES-Math.max(accountUpdatesToday,missions.reduce((sum,m)=>sum+todayCount(m),0)));
   const next=missions.map(m=>{
     if(m.status==="completed"||m.status==="expired")return m;
     if(Date.parse(m.expiresAt)<=now.getTime()){changed=true;return {...m,status:"expired" as const,events:[{id:`${m.id}-expired`,at:now.toISOString(),kind:"expired" as const,summary:"Mission reached its end date. Its evidence history is retained.",evidence:[]},...m.events].slice(0,12)};}

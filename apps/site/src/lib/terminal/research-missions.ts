@@ -32,9 +32,12 @@ export async function changeResearchMission(userId:string,input:unknown) {
 }
 export async function refreshResearchMissions(userId:string,prefsJson:string,opportunities:unknown[]) {
   const raw=JSON.parse(prefsJson);
-  const result=evaluateResearchMissions(normalizeResearchMissions(raw.researchMissions),opportunities);
+  const now=new Date(),day=now.toISOString().slice(0,10);
+  const stored=raw.researchDailyUsage;
+  const used=stored?.day===day&&Number.isInteger(stored.updates)?Math.max(0,Math.min(6,stored.updates)):0;
+  const result=evaluateResearchMissions(normalizeResearchMissions(raw.researchMissions),opportunities,now,used);
   if(!result.changed)return 0;
-  const saved=await prisma.userIntelPref.updateMany({where:{userId,prefsJson},data:{prefsJson:JSON.stringify({...raw,researchMissions:result.missions})}});
+  const saved=await prisma.userIntelPref.updateMany({where:{userId,prefsJson},data:{prefsJson:JSON.stringify({...raw,researchMissions:result.missions,researchDailyUsage:{day,updates:used+result.updates}})}});
   // A concurrent user edit wins. The next scheduled pass can safely try again.
   return saved.count===1?result.updates:0;
 }

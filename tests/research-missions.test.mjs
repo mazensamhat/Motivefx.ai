@@ -75,3 +75,10 @@ test('scheduled research writes only material changes and lets concurrent user e
  assert.equal(await f.service.refreshResearchMissions('owner',f.writes[0].data.prefsJson,[fresh]),0);assert.equal(f.writes.length,1);
  const c=await storage({conflict:true});assert.equal(await c.service.refreshResearchMissions('owner',original,[fresh]),0);
 });
+
+test('removing completed missions cannot reset the account daily budget',async()=>{
+ const f=await storage();const current=shared.createResearchMission({question:'Follow fresh Bitcoin evidence',terms:['BTC'],market:'crypto',days:14},'replacement');
+ const prefs=JSON.stringify({researchMissions:[current],researchDailyUsage:{day:new Date().toISOString().slice(0,10),updates:6}});
+ const fresh=opportunity({dataQuality:{provider:'CoinGecko',freshness:'fresh',kind:'derived',observedAt:new Date().toISOString()}});
+ assert.equal(await f.service.refreshResearchMissions('owner',prefs,[fresh]),0);assert.equal(f.writes.length,0);
+});
