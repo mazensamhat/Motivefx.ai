@@ -56,6 +56,12 @@ jobs:
       - name: Verify the compiled DEX and capture optimizer evidence
         run: |
           test -s android/app/build/outputs/mapping/release/mapping.txt
+          rules=android/app/build/outputs/mapping/release/configuration.txt
+          test -s "$rules"
+          if grep -nE '^\s*-dontoptimize([[:space:]]|$)' "$rules"; then
+            echo 'Merged R8 config still disables optimization globally.'
+            exit 1
+          fi
           android analyze --analysis=basic,optimization -f json android/app/build/outputs/bundle/release/app-release.aab > android-release-analysis.json
           python3 - <<'PY' | tee android-release-dex.json
           import hashlib, json, pathlib, re, zipfile
