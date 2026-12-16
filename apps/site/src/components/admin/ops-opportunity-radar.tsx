@@ -16,8 +16,9 @@ export function OpsOpportunityRadar() {
           opportunities: {
             id: string;
             symbol: string;
-            signal: number;
-            confidence: number;
+            signal: number|null;
+            confidence: number|null;
+            recordedAt:string;
             status: string;
             evidenceSupporting: number;
             evidenceTotal: number;
@@ -45,19 +46,21 @@ export function OpsOpportunityRadar() {
                       <th>Status</th>
                       <th>Evidence</th>
                       <th>Horizon</th>
+                      <th>Recorded</th>
                     </tr>
                   </thead>
                   <tbody>
                     {radar.opportunities.map((o) => (
                       <tr key={o.id}>
                         <td className="mono">{o.symbol}</td>
-                        <td>{o.signal}</td>
-                        <td>{o.confidence}%</td>
+                        <td>{o.signal??"Unavailable"}</td>
+                        <td>{o.confidence==null?"Unavailable":`${o.confidence}%`}</td>
                         <td>{o.status}</td>
                         <td>
                           {o.evidenceSupporting}/{o.evidenceTotal}
                         </td>
                         <td>{o.horizon}</td>
+                        <td>{new Date(o.recordedAt).toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>

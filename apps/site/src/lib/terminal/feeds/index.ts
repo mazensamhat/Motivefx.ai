@@ -7,6 +7,7 @@ function demoFeedsAllowed(dataMode: DataMode = getDataMode()): boolean {
 import { isProviderEnabled } from "../provider-switches";
 import { isOpenPrediction } from "../data-quality";
 import { recordTelemetryDurable } from "../../ops/telemetry-envelope";
+import {insiderActivity} from "../../../../../../packages/shared/src/insider-activity";
 
 const now = () => new Date().toISOString();
 
@@ -2043,8 +2044,9 @@ export function demoCongressTrades() {
   ];
 }
 
-export async function fetchCongressTrades(limit = 10) {
-  return demoCongressTrades().slice(0, limit);
+export async function fetchCongressTrades(limit = 10, dataMode:DataMode=getDataMode()) {
+  if(!demoFeedsAllowed(dataMode))return [];
+  return demoCongressTrades().slice(0, limit).map(row=>({...row,sourceType:"DEMO",simulation:true}));
 }
 
 export const PREDICTION_CATEGORIES = [
@@ -2122,25 +2124,7 @@ function mapOptionsToActivity(
 }
 
 function mapInsiderToActivity(rows: InsiderRow[], symbol: string, startId = 0) {
-  return rows.slice(0, 8).map((r, i) => {
-    const shares = Math.abs(Number(r.change ?? r.share ?? 0));
-    const price = Number(r.transactionPrice ?? 0) || 100;
-    const code = String(r.transactionCode ?? "").toUpperCase();
-    const side = code === "S" || code === "D" ? "sell" : "buy";
-    const amountUsd = Math.round(shares * price);
-    return {
-      id: `ins-${symbol}-${startId + i}`,
-      symbol,
-      actor: String(r.name ?? "Insider"),
-      actorType: "insider",
-      side,
-      shares,
-      amountUsd,
-      price,
-      timestamp: r.transactionDate ?? r.filingDate ?? now(),
-      note: `Form 4 · ${code || "trade"} filing`,
-    };
-  });
+  return insiderActivity(rows,symbol,startId);
 }
 
 export async function fetchStockActivity(dataMode: DataMode = getDataMode()) {
@@ -2149,7 +2133,7 @@ export async function fetchStockActivity(dataMode: DataMode = getDataMode()) {
   const optionsRows = demoFeedsAllowed(dataMode)
     ? scanUnusualOptionsDemo()
     : scanUnusualOptionsLive().items;
-  const items: ReturnType<typeof mapOptionsToActivity> = [
+  const items: Array<ReturnType<typeof mapOptionsToActivity>[number]|ReturnType<typeof mapInsiderToActivity>[number]> = [
     ...mapOptionsToActivity(optionsRows),
   ];
 
@@ -2166,7 +2150,7 @@ export async function fetchStockActivity(dataMode: DataMode = getDataMode()) {
   }
 
   return items
-    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .sort((a, b) => (Date.parse(b.timestamp)||0) - (Date.parse(a.timestamp)||0))
     .slice(0, 40);
 }
 

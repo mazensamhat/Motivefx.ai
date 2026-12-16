@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     await resolveAccess(request, "trades");
-    return json({ items: await fetchCongressTrades(10) });
+    const items=await fetchCongressTrades(10);
+    return json({items,coverage:items.length?"demo":"unavailable",notice:items.length?"Illustrative disclosures only. Not verified filings.":"Verified congressional disclosure coverage is not available. This is not a no-activity result."});
   } catch (err) {
     return moduleAccessResponse(err);
   }

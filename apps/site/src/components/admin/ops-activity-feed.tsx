@@ -26,9 +26,8 @@ export function OpsActivityFeed() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [signalsRes, truthRes, providersRes, platformsRes] = await Promise.all([
+      const [signalsRes, providersRes, platformsRes] = await Promise.all([
         fetch("/api/admin/signals", { cache: "no-store" }),
-        fetch("/api/admin/market-truth", { cache: "no-store" }),
         fetch("/api/admin/providers", { cache: "no-store" }),
         fetch("/api/admin/platforms", { cache: "no-store" }),
       ]);
@@ -75,7 +74,7 @@ export function OpsActivityFeed() {
           feed.push({
             id: "signals-suppressed",
             tone: "warn",
-            message: `${suppressed} signals suppressed (stale evidence)`,
+            message: `${suppressed} signals have suppression or evidence-quality flags`,
             when: now,
           });
         }
@@ -96,28 +95,18 @@ export function OpsActivityFeed() {
         }
       }
 
-      if (truthRes.ok) {
-        const truth = (await truthRes.json()) as { golden: { ok: boolean } };
-        if (truth.golden.ok) {
-          feed.push({
-            id: "backup-ok",
-            tone: "success",
-            message: "Daily backup completed",
-            when: new Date(Date.now() - 3600000).toISOString(),
-          });
-        }
-      }
-
       if (feed.length === 0) {
         feed.push({
-          id: "all-clear",
-          tone: "success",
-          message: "All systems operational",
+          id: "check-summary",
+          tone: "info",
+          message: [signalsRes,providersRes,platformsRes].every(r=>r.ok)?"No alerts returned by these sampled checks. This does not establish full system health.":"Some activity checks are unavailable. System health is not confirmed.",
           when: now,
         });
       }
 
       setItems(feed.slice(0, 6));
+    } catch {
+      setItems([{id:"checks-unavailable",tone:"warn",message:"Activity checks could not be completed. Review verified health checks.",when:new Date().toISOString()}]);
     } finally {
       setLoading(false);
     }
@@ -141,7 +130,7 @@ export function OpsActivityFeed() {
               <span className="ops-activity-dot" aria-hidden />
               <div>
                 <p>{item.message}</p>
-                <time>{relativeTime(item.when)}</time>
+                <time dateTime={item.when}>Observed by this check · {relativeTime(item.when)}</time>
               </div>
             </li>
           ))}
