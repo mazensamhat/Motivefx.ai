@@ -145,3 +145,10 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: python3 mobile/scripts/android-release-smoke.py smoke.apk
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: motivefx-offline-emulator-failure
+          path: motivefx-smoke-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
