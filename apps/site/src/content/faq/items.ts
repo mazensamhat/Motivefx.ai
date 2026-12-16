@@ -14,7 +14,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   { question: "What is congress trading?", answer: "Disclosed stock transactions by U.S. lawmakers under STOCK Act rules, typically published with delay." },
   { question: "What is unusual volume?", answer: "Trading volume significantly above recent averages, often worth investigating alongside price action." },
   { question: "Can I cancel anytime?", answer: "Yes. Manage billing through Stripe customer portal. Tier access continues through the paid period." },
-  { question: "Do you offer a free trial?", answer: "No. Web plans are paid subscriptions: Lite, Pro, Ultra, and Ultra+ bill monthly, and Elite is annual. You can cancel anytime; access continues through the paid period. See /pricing." },
+  { question: "Do you offer a free trial?", answer: "No. Web plans are paid subscriptions: Lite, Pro, Ultra and Ultra+ bill monthly. You can cancel anytime; access continues through the paid period. See /pricing." },
 ];
 
 export function faqSlug(question: string): string {

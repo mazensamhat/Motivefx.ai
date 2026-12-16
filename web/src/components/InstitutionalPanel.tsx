@@ -65,12 +65,12 @@ export function InstitutionalPanel() {
           <h2>
             <Building2 size={18} /> Institutional
           </h2>
-          <span className="home-section-sub">Ultra+ / Elite</span>
+          <span className="home-section-sub">Teams & API</span>
         </div>
         <p className="phase2-muted">
           {iosReader
             ? "Team workspaces and API keys are not available in this iOS reader app."
-            : "Team workspaces, shared research notes, API keys, concierge support, and custom scenario templates unlock on Ultra+. Elite adds white-glove onboarding."}
+            : "Team workspaces, shared research notes, API keys, concierge support, and custom scenario templates unlock on Ultra+."}
         </p>
       </section>
     );
@@ -460,7 +460,7 @@ function ApiKeysSection() {
         <code>Authorization: Bearer mfx_…</code>.
       </p>
       <p className="phase2-muted">
-        Your plan quota: <strong>{quotaLabel}</strong> (Ultra+ ≈ 600/hr · Elite ≈ 2000/hr). This is a
+        Your plan quota: <strong>{quotaLabel}</strong> (subject to your existing plan). This is a
         usage cap, not an account block — exceeding it returns HTTP 429 until the hour window resets.
       </p>
       <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => void createKey()}>

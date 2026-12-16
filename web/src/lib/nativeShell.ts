@@ -158,6 +158,7 @@ export function openExternalSubscribe(): void {
  * Returns false if native IAP is unavailable (caller must NOT fall back to web checkout in-app).
  */
 export function requestNativeIapPurchase(tier: string, userId?: string | null): boolean {
+  if (tier === "elite") return false;
   if (!isNativeIapAvailable()) return false;
   return postNative({
     type: "iap_purchase",

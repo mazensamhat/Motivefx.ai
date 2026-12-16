@@ -6,7 +6,7 @@ import { formatTierPrice, tierById } from "@/lib/tiers";
 
 export const metadata = pageMetadata({
   title: "Pricing",
-  description: `MotiveFX plans from ${formatTierPrice(tierById("lite"))} (Lite) and ${formatTierPrice(tierById("pro"))} (Pro). Ultra ${formatTierPrice(tierById("ultra"))}, Ultra+ ${formatTierPrice(tierById("ultra_plus"))}, Elite ${formatTierPrice(tierById("elite"))}. Paid subscriptions, no free trial.`,
+  description: `MotiveFX plans from ${formatTierPrice(tierById("lite"))} (Lite) and ${formatTierPrice(tierById("pro"))} (Pro). Ultra ${formatTierPrice(tierById("ultra"))}, Ultra+ ${formatTierPrice(tierById("ultra_plus"))}. Paid subscriptions, no free trial.`,
   path: "/pricing",
 });
 

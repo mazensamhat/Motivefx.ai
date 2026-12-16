@@ -1,5 +1,7 @@
 # MotiveFX pricing reconciliation — 2026-12-15
 
+Update, December 16: Elite is retired from new website/terminal offers and checkout. Current offers are Lite, Pro, Ultra and Ultra+. Existing Elite access, renewal handling, billing records and store restoration remain supported. No existing subscription was cancelled or migrated. The native purchase guard ships with the next native build; existing store products were not edited through this workspace. The annual promotion and conflicting annual-price sales copy are removed from the terminal.
+
 Read-only review. This change does not modify prices, Stripe, entitlements, subscriptions, existing users, or tracked data.
 
 ## Conflicts observed

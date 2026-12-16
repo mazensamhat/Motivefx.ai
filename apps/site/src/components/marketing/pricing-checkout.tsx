@@ -7,7 +7,7 @@ import { MarketingShell } from "@/components/marketing/marketing-shell";
 import { PRICING_FAQS } from "@/content/faq/items";
 import {
   INTELLIGENCE_MARKETS,
-  PRICING_TIERS,
+  AVAILABLE_PRICING_TIERS,
   formatTierPrice,
   requiredMarketPicks,
   tierById,
@@ -16,14 +16,14 @@ import {
   type PricingTierId,
 } from "@/lib/tiers";
 
-const PLAN_OFFER = `Plans start at ${formatTierPrice(tierById("lite"))} for Lite and ${formatTierPrice(tierById("pro"))} for Pro. Ultra is ${formatTierPrice(tierById("ultra"))} for every desk. Ultra+ is ${formatTierPrice(tierById("ultra_plus"))} for teams and API. Elite is ${formatTierPrice(tierById("elite"))}.`;
+const PLAN_OFFER = `Plans start at ${formatTierPrice(tierById("lite"))} for Lite and ${formatTierPrice(tierById("pro"))} for Pro. Ultra is ${formatTierPrice(tierById("ultra"))} for every desk. Ultra+ is ${formatTierPrice(tierById("ultra_plus"))} for teams and API.`;
 
 function TierCard({
   tier,
   loading,
   onSelect,
 }: {
-  tier: (typeof PRICING_TIERS)[number];
+  tier: (typeof AVAILABLE_PRICING_TIERS)[number];
   loading: PricingTierId | null;
   onSelect: (id: PricingTierId) => void;
 }) {
@@ -86,7 +86,7 @@ export function PricingCheckout() {
   const [selected, setSelected] = useState<IntelligenceMarketId[]>([]);
   const [currentTier, setCurrentTier] = useState<PricingTierId | null>(null);
   const [hasSubscription, setHasSubscription] = useState(false);
-  /** Start false so first paint shows static PRICING_TIERS — never "Loading plans…". */
+  /** Start false so first paint shows static AVAILABLE_PRICING_TIERS — never "Loading plans…". */
   const [planReady, setPlanReady] = useState(false);
 
   // App Store / Play: never show web subscription pricing inside MotiveFXNative WebView.
@@ -126,7 +126,7 @@ export function PricingCheckout() {
   }, []);
 
   const visibleTiers = useMemo(() => {
-    if (!planReady) return PRICING_TIERS;
+    if (!planReady) return AVAILABLE_PRICING_TIERS;
     return upgradeTiersFrom(currentTier, { subscribed: hasSubscription });
   }, [planReady, hasSubscription, currentTier]);
 
@@ -195,10 +195,10 @@ export function PricingCheckout() {
         <p className="section-desc mx-auto mt-3 text-center">{PLAN_OFFER}</p>
         <p className="section-desc mx-auto mt-3 text-center">
           {isTopTier
-            ? "You’re on Elite — the highest tier. Manage billing from account settings."
+            ? "No higher plans are available. Manage your existing subscription from account settings."
             : hasSubscription
               ? "Only higher tiers are shown. Lower plans stay hidden while you’re subscribed. Lite and Pro focus desks; Ultra and above open the full graph."
-              : "Lite and Pro focus desks. Ultra and above open the full graph. Ultra+ is for teams and API. Elite is VIP annual onboarding."}
+              : "Lite and Pro focus desks. Ultra and above open the full graph. Ultra+ is for teams and API."}
         </p>
         {hasSubscription && currentTier && (
           <p className="mt-2 text-center text-sm text-slate-400">

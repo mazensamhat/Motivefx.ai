@@ -17,13 +17,18 @@ import {
 } from "@/lib/tiers";
 
 const bodySchema = z.object({
-  tier: z.enum(["lite", "pro", "ultra", "ultra_plus", "elite"]),
+  tier: z.enum(["lite", "pro", "ultra", "ultra_plus"]),
   email: z.string().email(),
   selectedMarkets: z.array(z.string()).default([]),
 });
 
 export async function POST(request: Request) {
   try {
+    const input = await request.json();
+    if (input?.tier === "elite") return badRequest("Elite is no longer available for new purchases.");
+    const parsed = bodySchema.safeParse(input);
+    if (!parsed.success) return badRequest(parsed.error.errors[0]?.message ?? "Invalid request");
+
     if (!isStripeConfigured()) {
       const hint = stripeConfigHint();
       return badRequest(
@@ -35,9 +40,6 @@ export async function POST(request: Request) {
     if (!isDatabaseConfigured()) {
       return badRequest(databaseConfigHint() || "Database not configured.");
     }
-
-    const parsed = bodySchema.safeParse(await request.json());
-    if (!parsed.success) return badRequest(parsed.error.errors[0]?.message ?? "Invalid request");
 
     const tier = parsed.data.tier as PricingTierId;
     const email = parsed.data.email.trim().toLowerCase();
