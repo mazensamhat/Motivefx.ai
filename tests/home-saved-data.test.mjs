@@ -12,6 +12,8 @@ async function load(path,mocks={}) {
   require:name=>{if(name in mocks)return mocks[name];throw Error(`Unmocked ${name}`);},
  });return module.exports;
 }
+const research=await load("../packages/shared/src/research-missions.ts");
+const priority=await load("../packages/shared/src/research-priority.ts",{"./research-missions":research});
 const saved=await load('../packages/shared/src/saved-data-state.ts');
 const provenance=await load('../packages/shared/src/provenance.ts');
 const quality=await load('../apps/site/src/lib/terminal/data-quality.ts',{'../../../../../packages/shared/src/provenance':provenance});
@@ -20,6 +22,8 @@ async function fixture({failed=false,count=0,shared}={}) {
  const api=await load('../apps/site/src/lib/terminal/home-briefing.ts',{
   './portfolio':{portfolioSnapshot:async()=>{reads++;if(failed)throw Error('pool unavailable');return {counts:{trades:count,penny:0,crypto:0},symbols:{trades:count?['NVDA']:[],penny:[],crypto:[]}};}},
   './data-quality':quality,
+  '../../../../../packages/shared/src/research-priority':priority,
+  '../../../../../packages/shared/src/research-missions':research,
   '../../../../../packages/shared/src/provenance':provenance,
   './shared-home-feeds':{getSharedHomeFeeds:shared ?? (async()=>({whales:[],lines:[],markets:[],congressTrades:[],options:[],penny:[],collectedAt:new Date().toISOString()}))},
   './bets':{listBets:async()=>[]},'./predictions':{listPredictions:async()=>[]},'./watchlist':{listWatchlist:async()=>[]},

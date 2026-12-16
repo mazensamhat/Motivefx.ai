@@ -164,6 +164,7 @@ export interface Recommendation {
 }
 
 export interface HomeOpportunity {
+  priorityReasons?: string[];
   dataQuality?: {provider:string;observedAt:string|null;freshness:"fresh"|"stale"|"unknown";kind:"observed"|"derived";independentSources:number;confidence:number};
   rankingScore?: number;
   relevance?: string;
