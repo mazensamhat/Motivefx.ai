@@ -18,7 +18,7 @@ export function ModuleSidebar({ activeTab, onSelect, hasModule, statusLabel, pul
   const { profile, openSetup: openGenSetup } = useGenerationalProfile();
   const [hash,setHash]=useState(()=>window.location.hash);
   useEffect(()=>{const update=()=>setHash(window.location.hash);window.addEventListener("hashchange",update);return()=>window.removeEventListener("hashchange",update);},[]);
-  const researchPane=hash==="#research-missions"?"missions":hash==="#research-evidence"?"evidence":"today";
+  const researchPane=["#research-missions","#research-watches","#v2-watch-agents"].includes(hash)?"missions":hash==="#research-evidence"?"evidence":"today";
   function homeSection(id: string) { onSelect("home"); window.location.hash=id; const tools=document.getElementById("research-market-tools");if(tools instanceof HTMLDetailsElement)tools.open=true;revealWorkspaceSection(`#${id}`); }
   function researchSection(id:string){onSelect("home");window.location.hash=`research-${id}`;revealWorkspaceSection("#research-workspace");}
   return <aside className="module-sidebar glass-panel">
@@ -48,7 +48,7 @@ export function ModuleSidebar({ activeTab, onSelect, hasModule, statusLabel, pul
       <button type="button" className="sidebar-apps-btn" onClick={() => homeSection("v2-discover")}><ScanSearch size={15} />Discover / Scanner</button>
       <button type="button" className="sidebar-apps-btn" onClick={() => homeSection("v2-market-close")}><MoonStar size={15} />Market Close</button>
       <button type="button" className="sidebar-apps-btn" onClick={() => homeSection("v2-track-record")}><History size={15} />Track Record & Replay</button>
-      <button type="button" className="sidebar-apps-btn" onClick={() => homeSection("v2-watch-agents")}><BellRing size={15} />Watch Agents</button>
+      <button type="button" className="sidebar-apps-btn" onClick={() => researchSection("watches")}><BellRing size={15} />Watch Agents</button>
       <button type="button" className="sidebar-apps-btn" onClick={openSetup}><Settings2 size={15} />{isNativeShell() ? "Research Apps" : "Apps & broker handoffs"}</button>
       <button type="button" className="sidebar-apps-btn" onClick={onOpenGlossary}><BookOpen size={15} />Signal Glossary</button>
       <button type="button" className="sidebar-apps-btn" onClick={openGenSetup}><Users size={15} />{profile.name} Mode</button>
