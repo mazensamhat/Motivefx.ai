@@ -195,7 +195,7 @@ export async function sendConciergeRequestEmail(opts: {
   tier: string;
   userEmail: string;
 }) {
-  const label = opts.kind === "onboarding" ? "Elite white-glove onboarding" : "Ultra+ concierge";
+  const label = opts.kind === "onboarding" ? "Legacy annual onboarding" : "Ultra+ concierge";
   const subject = `[MotiveFX ${label}] ${opts.userEmail}`;
   const html = `
     <p><strong>${label}</strong> request from <a href="mailto:${opts.userEmail}">${opts.userEmail}</a> (plan: ${opts.tier}).</p>

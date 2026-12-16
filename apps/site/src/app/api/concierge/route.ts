@@ -36,10 +36,10 @@ export async function POST(request: Request) {
     const { kind, message, pagePath } = parsed.data;
 
     if (kind === "concierge" && !hasFeature(plan, "concierge_support")) {
-      return forbidden("Concierge support requires Ultra+ or Elite.");
+      return forbidden("Concierge support requires an eligible Ultra+ or existing legacy plan.");
     }
     if (kind === "onboarding" && !hasFeature(plan, "white_glove_onboarding")) {
-      return forbidden("White-glove onboarding requires Elite.");
+      return forbidden("This onboarding benefit is available only on qualifying existing plans.");
     }
 
     await prisma.productFeedback.create({

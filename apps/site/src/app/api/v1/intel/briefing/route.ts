@@ -20,7 +20,7 @@ export async function GET(request: Request) {
 
   const plan = planForUser(row.user);
   if (!hasFeature(plan, "api_access")) {
-    return unauthorized("API access requires Ultra+ or Elite");
+    return unauthorized("API access requires an eligible Ultra+ or existing legacy plan");
   }
 
   const meter = await enforceApiRateLimit({

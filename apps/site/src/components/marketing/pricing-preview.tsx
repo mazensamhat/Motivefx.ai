@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Sparkles, Star } from "lucide-react";
+import { ArrowRight, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AVAILABLE_PRICING_TIERS, formatTierPrice } from "@/lib/tiers";
 
@@ -33,12 +33,6 @@ export function PricingPreview() {
                   Most popular
                 </span>
               )}
-              {tier.id === "elite" && (
-                <span className="pricing-preview-badge elite">
-                  <Sparkles className="h-3 w-3" aria-hidden />
-                  VIP annual
-                </span>
-              )}
               {tier.id === "ultra_plus" && (
                 <span className="pricing-preview-badge elite">
                   Teams &amp; API
@@ -64,15 +58,11 @@ export function PricingPreview() {
                 href={
                   tier.id === "ultra_plus"
                     ? "/pricing#ultra-plus"
-                    : tier.id === "elite"
-                      ? "/pricing#elite"
                       : "/pricing"
                 }
-                className={`pricing-card-cta ${tier.id === "elite" || tier.id === "ultra_plus" ? "elite-cta" : ""}`}
+                className={`pricing-card-cta ${tier.id === "ultra_plus" ? "elite-cta" : ""}`}
               >
-                {tier.id === "elite"
-                  ? "Join Elite"
-                  : tier.id === "ultra_plus"
+                {tier.id === "ultra_plus"
                     ? "Get Ultra+ for teams"
                     : "Get started"}
               </Link>

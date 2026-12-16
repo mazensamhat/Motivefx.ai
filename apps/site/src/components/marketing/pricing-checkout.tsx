@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Star, Sparkles } from "lucide-react";
+import { Star } from "lucide-react";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
 import { PRICING_FAQS } from "@/content/faq/items";
 import {
@@ -38,12 +38,6 @@ function TierCard({
           Most popular
         </span>
       )}
-      {tier.id === "elite" && (
-        <span className="pricing-preview-badge elite">
-          <Sparkles className="h-3 w-3" aria-hidden />
-          VIP annual
-        </span>
-      )}
       {tier.id === "ultra_plus" && (
         <span className="pricing-preview-badge elite">Teams &amp; API</span>
       )}
@@ -70,8 +64,6 @@ function TierCard({
           ? "Redirecting…"
           : tier.id === "ultra_plus"
             ? "Get Ultra+"
-            : tier.id === "elite"
-              ? "Join Elite"
               : "Subscribe"}
       </button>
     </article>
@@ -202,7 +194,7 @@ export function PricingCheckout() {
         </p>
         {hasSubscription && currentTier && (
           <p className="mt-2 text-center text-sm text-slate-400">
-            Current plan: <strong className="text-white">{currentTier.replace("_", " ").toUpperCase()}</strong>
+            Current plan: <strong className="text-white">{currentTier === "elite" ? "LEGACY ANNUAL" : currentTier.replace("_", " ").toUpperCase()}</strong>
           </p>
         )}
       </div>

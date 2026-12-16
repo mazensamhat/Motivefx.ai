@@ -20,7 +20,7 @@ async function requireApiUser(request: Request, endpoint: string) {
   // Key owner subscription — not request UA (iOS free-reader must not strip Ultra+ API).
   const plan = planForUser(row.user);
   if (!hasFeature(plan, "api_access")) {
-    return { error: unauthorized("API access requires Ultra+ or Elite") as Response };
+    return { error: unauthorized("API access requires an eligible Ultra+ or existing legacy plan") as Response };
   }
   const meter = await enforceApiRateLimit({
     userId: row.user.id,

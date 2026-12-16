@@ -21,7 +21,7 @@ import {
   configureIap,
   extractTransactionId,
   isIapConfigured,
-  isValidTier,
+  isPurchasableTier,
   purchaseTier,
   restorePurchases,
   serverEntitlementConfirmed,
@@ -468,7 +468,13 @@ export function TerminalScreen({
         });
         return;
       }
-      const tier: IntelligenceTierId = isValidTier(tierRaw) ? tierRaw : "pro";
+      if (!isPurchasableTier(tierRaw)) {
+        const error = "This plan is not available for new purchases.";
+        setIapBanner(error);
+        notifyWeb({type:"iap_result",ok:false,error});
+        return;
+      }
+      const tier: IntelligenceTierId = tierRaw;
       setIapBusy(true);
       setIapBanner(null);
       try {

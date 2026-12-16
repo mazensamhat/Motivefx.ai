@@ -72,7 +72,7 @@ export const PRICING_TIERS: PricingTier[] = [
   },
   {
     id: "elite",
-    name: "Elite",
+    name: "Legacy annual",
     tagline: "Enterprise VIP · white-glove onboarding",
     monthlyUsd: null,
     annualUsd: 1299,
