@@ -77,11 +77,20 @@ export function evaluateResearchMissions(missions:ResearchMission[],opportunitie
     if(Date.parse(m.expiresAt)<=now.getTime()){changed=true;return {...m,status:"expired" as const,events:[{id:`${m.id}-expired`,at:now.toISOString(),kind:"expired" as const,summary:"Mission reached its end date. Its evidence history is retained.",evidence:[]},...m.events].slice(0,12)};}
     if(m.status!=="active"||remaining===0)return m;
     const matches=matchingMissionEvidence(m,evidence);if(!matches.length)return m;
-    const signature=JSON.stringify(matches.map(e=>[e.id,e.provider,e.kind,e.risk,e.score==null?null:Math.floor(e.score/10),e.summary.replace(/[\d.,]+/g,"#")]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+    const signature=JSON.stringify(matches.map(e=>[e.id,e.provider,e.kind,e.risk,e.score==null?null:Math.floor(e.score/10),e.summary.replace(/[\d.,]+/g,"#"),e.limitations,e.invalidatedBy]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
     let hash=2166136261;for(let i=0;i<signature.length;i++){hash^=signature.charCodeAt(i);hash=Math.imul(hash,16777619);}const fingerprint=(hash>>>0).toString(16);
     if(fingerprint===m.fingerprint)return m;
     remaining--;updates++;changed=true;
-    return {...m,fingerprint,updateDay:day,updatesToday:todayCount(m)+1,events:[{id:`${m.id}-${now.getTime()}`,at:now.toISOString(),kind:"evidence" as const,summary:`${matches.length} matching evidence item${matches.length===1?"":"s"} recorded. Review the sources and limitations.`,evidence:matches},...m.events].slice(0,12)};
+    const prior=m.events.find(event=>event.kind==="evidence")?.evidence??[];
+    const changes=matches.flatMap(e=>{
+      const previous=prior.find(p=>p.id===e.id);
+      if(!previous)return `${e.symbol}: new matching observation`;
+      if(JSON.stringify(e.limitations)!==JSON.stringify(previous.limitations)||e.invalidatedBy!==previous.invalidatedBy)return `${e.symbol}: limitations or conflicting context changed`;
+      if(e.provider!==previous.provider||e.kind!==previous.kind)return `${e.symbol}: source context changed`;
+      if(e.risk===previous.risk&&(e.score==null?null:Math.floor(e.score/10))===(previous.score==null?null:Math.floor(previous.score/10))&&e.summary.replace(/[\d.,]+/g,"#")===previous.summary.replace(/[\d.,]+/g,"#"))return [];
+      return `${e.symbol}: recorded assessment changed`;
+    }).join("; ");
+    return {...m,fingerprint,updateDay:day,updatesToday:todayCount(m)+1,events:[{id:`${m.id}-${now.getTime()}`,at:now.toISOString(),kind:"evidence" as const,summary:`${changes||"Matching coverage changed; a missing observation is not proof of no activity"}. Review the sources; this is not independent corroboration.`.slice(0,700),evidence:matches},...m.events].slice(0,12)};
   });
   return {missions:changed?normalizeResearchMissions(next):next,changed,updates};
 }

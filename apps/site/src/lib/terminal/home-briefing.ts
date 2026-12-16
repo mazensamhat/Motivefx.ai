@@ -1,3 +1,5 @@
+import {researchPriority} from "../../../../../packages/shared/src/research-priority";
+import {evidenceFromOpportunity} from "../../../../../packages/shared/src/research-missions";
 import { portfolioSnapshot } from "./portfolio";
 import { getSharedHomeFeeds } from "./shared-home-feeds";
 import { evidenceQuality, rankOpportunity } from "./data-quality";
@@ -478,15 +480,18 @@ export async function buildHomeBriefing(opts: {
   }
 
   const userContext = await contextPromise;
+  const intelPrefs = await prefsPromise;
   for (const item of opportunities) {
     const quality = item.dataQuality as ReturnType<typeof evidenceQuality>;
     item.evidenceConfidence = quality.confidence;
     item.rankingScore = Math.round(rankOpportunity(item, userContext?.tracked ?? new Set())*10)/10;
+    const researchEvidence=evidenceFromOpportunity(item);
+    item.priorityReasons=researchEvidence?researchPriority(researchEvidence,userContext?.tracked??new Set(),intelPrefs?.researchMissions??[],(intelPrefs?.themeWatchlist??[]).map(t=>t.theme)):[];
     item.relevance = userContext?.tracked.has(String(item.symbol).toUpperCase()) ? "Matches your holdings or watchlist" : "Market context; no saved-symbol match";
     item.conflictingEvidence = quality.kind === "derived" ? ["This is a proxy; direct transaction evidence is unavailable."] : ["One source is available; independent corroboration is not established."];
     item.invalidatedBy = item.module === "betting" ? "A newer line, event start, or a missing consensus feed." : item.module === "predictions" ? "Market expiry, resolution, or a material price update." : "A stale observation or a newer conflicting source update.";
   }
-  opportunities.sort((a, b) => Number(b.rankingScore) - Number(a.rankingScore));
+  opportunities.sort((a, b) => (b.priorityReasons as string[]).length-(a.priorityReasons as string[]).length || Number(b.rankingScore) - Number(a.rankingScore));
   const top8 = opportunities.slice(0, 8);
   let score = 0;
   const highRisk = top8.filter((o) => o.riskLevel === "high" || o.riskLevel === "extreme").length;
@@ -524,8 +529,6 @@ export async function buildHomeBriefing(opts: {
     x: "neutral",
     news: "neutral",
   };
-
-  const intelPrefs = await prefsPromise;
 
   const phase2 = runPhase2Engines({
     opportunities: top8 as Array<{

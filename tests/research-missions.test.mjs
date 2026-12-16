@@ -19,6 +19,15 @@ test('missing timestamps, stale records, future dates and substring matches cann
   assert.equal(shared.matchingMissionEvidence({...mission(),terms:['ETH']},[shared.evidenceFromOpportunity(opportunity({symbol:'TETHER',reasons:['Tether liquidity']}))]).length,0);
   assert.equal(shared.evaluateResearchMissions([{...mission(),market:'trades'}],[opportunity()],now).changed,false);
 });
+
+test('ongoing research records changed limitations and retains the prior observation',()=>{
+  const first=shared.evaluateResearchMissions([mission()],[opportunity()],now);
+  const next=shared.evaluateResearchMissions(first.missions,[opportunity({conflictingEvidence:['A conflicting source requires review.']})],new Date(now.getTime()+1000));
+  assert.equal(next.updates,1);
+  assert.match(next.missions[0].events[0].summary,/limitations or conflicting context changed/);
+  assert.equal(next.missions[0].events[1].evidence[0].limitations.length,1);
+  assert.equal(next.missions[0].events[0].evidence[0].limitations.length,2);
+});
 test('paused missions wait, expired missions end, and the daily budget caps all missions together',()=>{
   assert.equal(shared.evaluateResearchMissions([{...mission(),status:'paused'}],[opportunity()],now).changed,false);
   const expired={...mission(),expiresAt:now.toISOString()};
