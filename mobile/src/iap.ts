@@ -142,6 +142,7 @@ async function purchaseTierUnlocked(tier: IntelligenceTierId, appUserId: string)
   tier?: IntelligenceTierId;
   error?: string;
 }> {
+  if (tier === "elite") return { ok: false, error: "Elite is no longer available for new purchases." };
   if (!(await configureIapUnlocked(appUserId))) {
     return { ok: false, error: "In-app purchases are not configured yet." };
   }

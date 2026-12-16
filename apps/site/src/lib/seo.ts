@@ -9,7 +9,7 @@ import {
   IOS_APP_STORE_URL_GLOBAL,
   PLAY_STORE_URL,
 } from "./store-links";
-import { formatTierPrice, PRICING_TIERS } from "./tiers";
+import { formatTierPrice, AVAILABLE_PRICING_TIERS } from "./tiers";
 
 export function pageMetadata({
   title,
@@ -158,7 +158,7 @@ export function pricingOffersJsonLd(): JsonLd {
     description: SITE.description,
     brand: { "@type": "Brand", name: SITE.name },
     url: `${SITE.url}/pricing`,
-    offers: PRICING_TIERS.map((tier) => ({
+    offers: AVAILABLE_PRICING_TIERS.map((tier) => ({
       "@type": "Offer",
       name: tier.name,
       description: `${tier.tagline} — ${formatTierPrice(tier)}`,

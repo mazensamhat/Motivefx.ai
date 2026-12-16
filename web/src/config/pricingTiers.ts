@@ -126,14 +126,14 @@ export const PRICING_FEATURE_MATRIX: PricingFeatureRow[] = [
   { feature: "Team workspace", lite: false, pro: false, ultra: false, ultraPlus: true, elite: true },
   { feature: "Beta features", lite: false, pro: false, ultra: false, ultraPlus: true, elite: true },
   { feature: "Concierge support", lite: false, pro: false, ultra: false, ultraPlus: true, elite: true },
-  { feature: "White-glove onboarding", lite: false, pro: false, ultra: false, ultraPlus: false, elite: true },
-  { feature: "Direct product feedback", lite: false, pro: false, ultra: false, ultraPlus: false, elite: true },
-  { feature: "Early access to AI models", lite: false, pro: false, ultra: false, ultraPlus: false, elite: true },
 ];
 
 export function alacarteFiveMarketsMonthly(): number {
   return MARKET_PRICE_USD * 5;
 }
+
+/** Public offers exclude retired tiers; the full catalog preserves historical access. */
+export const AVAILABLE_PRICING_TIERS = PRICING_TIERS.filter(tier => tier.id !== "elite");
 
 export function tierById(id: PricingTierId): PricingTier {
   const t = PRICING_TIERS.find((x) => x.id === id);
@@ -188,7 +188,7 @@ export function upgradeTiersFrom(
   currentTier: PricingTierId | null | undefined,
   opts?: { subscribed?: boolean }
 ): PricingTier[] {
-  if (!opts?.subscribed || !currentTier) return [...PRICING_TIERS];
+  if (!opts?.subscribed || !currentTier) return [...AVAILABLE_PRICING_TIERS];
   const rank = tierRank(currentTier);
-  return PRICING_TIERS.filter((t) => tierRank(t.id) > rank);
+  return AVAILABLE_PRICING_TIERS.filter((t) => tierRank(t.id) > rank);
 }

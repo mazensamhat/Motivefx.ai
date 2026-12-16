@@ -2,7 +2,7 @@ import { Check, Sparkles, Star } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   PRICING_FEATURE_MATRIX,
-  PRICING_TIERS,
+  AVAILABLE_PRICING_TIERS,
   formatTierPrice,
   requiredMarketPicks,
   upgradeTiersFrom,
@@ -106,7 +106,7 @@ export function TierPricing() {
       return;
     }
     const picks = requiredMarketPicks(tierId);
-    const t = PRICING_TIERS.find((x) => x.id === tierId)!;
+    const t = AVAILABLE_PRICING_TIERS.find((x) => x.id === tierId)!;
     if (picks != null) {
       setPicker({ tierId, name: t.name, picks });
       return;
@@ -144,7 +144,7 @@ export function TierPricing() {
           <h3 className="pricing-terminal-title">Your plan</h3>
           <p className="tier-pricing-current">
             <strong>{currentTier.replace("_", " ").toUpperCase()}</strong>
-            {" — "}you’re on the highest tier. Manage billing from Account.
+            {" — "}no higher plans are available. Manage your existing subscription from Account.
           </p>
         </div>
         {native && nativeIap && (
@@ -156,7 +156,7 @@ export function TierPricing() {
             Restore purchases
           </button>
         )}
-        <BillingFinePrint annualPrice={1299} className="tier-pricing-fine-print" compact />
+        <BillingFinePrint className="tier-pricing-fine-print" compact />
       </div>
     );
   }
@@ -276,7 +276,7 @@ export function TierPricing() {
               <thead>
                 <tr>
                   <th>Feature</th>
-                  {PRICING_TIERS.map((t) => (
+                  {AVAILABLE_PRICING_TIERS.map((t) => (
                     <th key={t.id}>{t.name}</th>
                   ))}
                 </tr>
@@ -285,7 +285,7 @@ export function TierPricing() {
                 {PRICING_FEATURE_MATRIX.map((row) => (
                   <tr key={row.feature}>
                     <td>{row.feature}</td>
-                    {PRICING_TIERS.map((t) => (
+                    {AVAILABLE_PRICING_TIERS.map((t) => (
                       <td key={t.id}>{cellForTier(row, t.id)}</td>
                     ))}
                   </tr>

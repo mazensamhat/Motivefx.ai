@@ -102,6 +102,9 @@ export const PRICING_TIERS: PricingTier[] = [
   },
 ];
 
+/** Public offers exclude retired tiers; the full catalog preserves historical access. */
+export const AVAILABLE_PRICING_TIERS = PRICING_TIERS.filter(tier => tier.id !== "elite");
+
 export function tierById(id: PricingTierId): PricingTier {
   const t = PRICING_TIERS.find((x) => x.id === id);
   if (!t) throw new Error(`Unknown tier: ${id}`);
@@ -142,9 +145,9 @@ export function upgradeTiersFrom(
   currentTier: PricingTierId | null | undefined,
   opts?: { subscribed?: boolean }
 ): PricingTier[] {
-  if (!opts?.subscribed || !currentTier) return [...PRICING_TIERS];
+  if (!opts?.subscribed || !currentTier) return [...AVAILABLE_PRICING_TIERS];
   const rank = tierRank(currentTier);
-  return PRICING_TIERS.filter((t) => tierRank(t.id) > rank);
+  return AVAILABLE_PRICING_TIERS.filter((t) => tierRank(t.id) > rank);
 }
 
 export function validateSelectedMarkets(
