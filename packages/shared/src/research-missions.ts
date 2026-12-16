@@ -82,11 +82,12 @@ export function evaluateResearchMissions(missions:ResearchMission[],opportunitie
     if(fingerprint===m.fingerprint)return m;
     remaining--;updates++;changed=true;
     const prior=m.events.find(event=>event.kind==="evidence")?.evidence??[];
-    const changes=matches.map(e=>{
+    const changes=matches.flatMap(e=>{
       const previous=prior.find(p=>p.id===e.id);
       if(!previous)return `${e.symbol}: new matching observation`;
       if(JSON.stringify(e.limitations)!==JSON.stringify(previous.limitations)||e.invalidatedBy!==previous.invalidatedBy)return `${e.symbol}: limitations or conflicting context changed`;
       if(e.provider!==previous.provider||e.kind!==previous.kind)return `${e.symbol}: source context changed`;
+      if(e.risk===previous.risk&&(e.score==null?null:Math.floor(e.score/10))===(previous.score==null?null:Math.floor(previous.score/10))&&e.summary.replace(/[\d.,]+/g,"#")===previous.summary.replace(/[\d.,]+/g,"#"))return [];
       return `${e.symbol}: recorded assessment changed`;
     }).join("; ");
     return {...m,fingerprint,updateDay:day,updatesToday:todayCount(m)+1,events:[{id:`${m.id}-${now.getTime()}`,at:now.toISOString(),kind:"evidence" as const,summary:`${changes}. Review the sources; this is not independent corroboration.`.slice(0,700),evidence:matches},...m.events].slice(0,12)};
