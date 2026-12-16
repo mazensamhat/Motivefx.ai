@@ -15,7 +15,7 @@ import {
 interface Props {
   title: string;
   symbol?: string;
-  confidence: number;
+  confidence?: number;
   reasons: string[];
   signals?: string[];
   action?: string;
@@ -35,7 +35,8 @@ export function AiExplainModal({
   module,
   onClose,
 }: Props) {
-  const rating = resolveMotiveRating(action, confidence, ratingContext);
+  const hasScore=typeof confidence==="number"&&Number.isFinite(confidence)&&confidence>=0&&confidence<=100;
+  const rating = resolveMotiveRating(action, hasScore?confidence:0, ratingContext);
   const displayReasons = formatSignalReasons(signals ?? [], reasons.join(". "), 8, reasons, {
     symbol,
   });
@@ -45,7 +46,7 @@ export function AiExplainModal({
     symbol,
     confidence,
     definition:
-      "AI cross-references options flow, insider activity, volume, news, and holdings context. Informational only.",
+      "Recorded source observations and their available context. Interpretation is separate from verified facts.",
     reasons: displayReasons,
     category: "Why this signal?",
   });
@@ -53,7 +54,7 @@ export function AiExplainModal({
   const journalNote = [
     symbol ? `$${symbol}` : null,
     title,
-    `${rating.label} · ${formatMotiveSignalScore(rating.score)}`,
+    hasScore?`${rating.label} · ${formatMotiveSignalScore(rating.score)}`:"Signal score unavailable",
     displayReasons[0],
   ]
     .filter(Boolean)
@@ -73,15 +74,15 @@ export function AiExplainModal({
         <div className="ai-explain-rating-block">
           <span className="ai-explain-rating-kicker">Motive Signal</span>
           <div className="ai-explain-rating-row">
-            <strong className="ai-explain-rating-score">{formatMotiveSignalScore(rating.score)}</strong>
+            <strong className="ai-explain-rating-score">{hasScore?formatMotiveSignalScore(rating.score):"Unavailable"}</strong>
             <span className={`ai-explain-rating-sentiment ${sentimentBadgeClass(rating.tier)}`}>
-              {rating.label}
+              {hasScore?rating.label:"Source observation"}
             </span>
           </div>
         </div>
         <div className="ai-explain-confidence">
           <HelpCircle size={14} />
-          Desk attention score — how loud the feeds are, not a buy/sell order.
+          {hasScore?"Desk attention score — not a buy/sell order.":"No supported signal score accompanies this observation."}
         </div>
         <p className="ai-explain-reasons-label">Why this attention</p>
         <ul className="ai-explain-list motive-reason-list">

@@ -539,7 +539,7 @@ export function scenarioDetail(symbol: string, expectedMove: string, title: stri
 }
 
 export function activityWhyToDetail(
-  why: { title: string; symbol?: string; confidence: number; reasons: string[]; signals?: string[] },
+  why: { title: string; symbol?: string; confidence?: number; reasons: string[]; signals?: string[] },
   module?: string
 ): SignalDetailPayload {
   const primary = why.signals?.[0] ?? why.title;
@@ -548,7 +548,7 @@ export function activityWhyToDetail(
     confidence: why.confidence,
     category: "Activity ledger",
     contextLines: why.reasons,
-    journalNote: [why.symbol ? `$${why.symbol}` : null, why.title, `${why.confidence}%`].filter(Boolean).join(" · "),
+    journalNote: [why.symbol ? `$${why.symbol}` : null, why.title, why.confidence==null?null:`${why.confidence}%`].filter(Boolean).join(" · "),
     journalMeta: { module, symbol: why.symbol, signalTitle: why.title },
   });
 }
