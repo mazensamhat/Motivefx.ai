@@ -43,13 +43,20 @@ jobs:
           grep -Fx 'android.enableMinifyInReleaseBuilds=true' android/gradle.properties
           grep -Fx 'android.enableShrinkResourcesInReleaseBuilds=true' android/gradle.properties
           grep -F "com.android.tools.build:gradle:8.13.2" android/build.gradle
-          grep -F 'applicationId "com.motivefx.app"' android/app/build.gradle
+          python3 -c "import pathlib,re; s=pathlib.Path('android/app/build.gradle').read_text(); assert re.findall(r'^\\s*applicationId\\s*(?:=\\s*)?[\\\"\\x27]([\\w.]+)[\\\"\\x27]', s, re.M)==['com.motivefx.app']"
       - name: Build an isolated, non-publishable release bundle
         working-directory: mobile/android
         run: ./gradlew --no-daemon :app:bundleRelease
+      - name: Install Google's Android artifact analyzer
+        run: |
+          curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | sudo tee /etc/apt/keyrings/android-cli-google.asc >/dev/null
+          echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/android-cli-google.asc] https://dl.google.com/android/cli/latest/debian/ stable main' | sudo tee /etc/apt/sources.list.d/android-cli.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y android-cli
       - name: Verify the compiled DEX and capture optimizer evidence
         run: |
           test -s android/app/build/outputs/mapping/release/mapping.txt
+          android analyze --analysis=basic,optimization -f json android/app/build/outputs/bundle/release/app-release.aab > android-release-analysis.json
           python3 - <<'PY' | tee android-release-dex.json
           import hashlib, json, pathlib, re, zipfile
           path = pathlib.Path('android/app/build/outputs/bundle/release/app-release.aab')
@@ -62,17 +69,32 @@ jobs:
               assert len(stats) == 1, 'Expected an embedded R8 stats record'
               metadata = json.loads(bundle.read(stats[0]))
               assert isinstance(metadata, dict) and metadata, 'Invalid optimizer stats'
+              result, = json.loads(pathlib.Path('android-release-analysis.json').read_text())['results']
+              app = result['basic']['appInfo']
+              assert app['packageName'] == 'com.motivefx.app', app
+              assert int(app['versionCode']) == 1, app
+              analysis = result['optimization']['bundleAnalysisResult']
+              assert int(analysis['uncompressedDexSizeBytes']) == raw, analysis
+              r8 = analysis['r8Json']
+              assert r8['r8DexChecksumStatus'] == 'EXACT_MATCH', r8
+              fields = ('shrinkingRatio', 'optimizationRatio', 'obfuscationRatio')
+              ratios = {field: r8['stats'].get(field) for field in fields}
               print(json.dumps({'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                                 'raw_dex_bytes': raw,
                                 'production_raw_dex_bytes': 27270480,
                                 'below_10_mb': raw < 10_000_000,
-                                'r8_metadata': metadata}, indent=2))
+                                'ratios': ratios}, indent=2))
+              if raw >= 10_000_000:
+                  assert all(type(v) in (float, int) and 0.25 <= v <= 1
+                             for v in ratios.values()), f'DEX ratios below floor or unavailable: {ratios}'
           PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: motivefx-android-release-candidate
           path: |
             mobile/android/app/build/outputs/bundle/release/app-release.aab
             mobile/android-release-dex.json
+            mobile/android-release-analysis.json
           if-no-files-found: error
           retention-days: 7
