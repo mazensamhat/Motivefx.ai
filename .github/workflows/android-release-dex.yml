@@ -1,0 +1,77 @@
+name: MotiveFX Android release artifact
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android-release-dex.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      CI: 'true'
+      EXPO_PUBLIC_API_URL: https://www.motivefxai.com/api
+      EXPO_PUBLIC_WEB_URL: https://www.motivefxai.com
+      EXPO_PUBLIC_TERMINAL_URL: https://www.motivefxai.com/terminal
+      EXPO_PUBLIC_IAP_ENABLED: 'false'
+      EXPO_PUBLIC_PUSH_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Generate the same Expo Android project as EAS
+        run: |
+          npx expo prebuild --platform android --clean --no-install
+          grep -Fx 'android.enableMinifyInReleaseBuilds=true' android/gradle.properties
+          grep -Fx 'android.enableShrinkResourcesInReleaseBuilds=true' android/gradle.properties
+          grep -F "com.android.tools.build:gradle:8.13.2" android/build.gradle
+          grep -F 'applicationId "com.motivefx.app"' android/app/build.gradle
+      - name: Build an isolated, non-publishable release bundle
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon :app:bundleRelease
+      - name: Verify the compiled DEX and capture optimizer evidence
+        run: |
+          test -s android/app/build/outputs/mapping/release/mapping.txt
+          python3 - <<'PY' | tee android-release-dex.json
+          import hashlib, json, pathlib, re, zipfile
+          path = pathlib.Path('android/app/build/outputs/bundle/release/app-release.aab')
+          with zipfile.ZipFile(path) as bundle:
+              dex = [e for e in bundle.infolist()
+                     if re.fullmatch(r'[^/]+/dex/classes(?:[0-9]+)?\.dex', e.filename)]
+              assert dex, 'No DEX found; do not treat this as a passing release'
+              raw = sum(e.file_size for e in dex)
+              stats = [e for e in bundle.namelist() if e.endswith('/r8.json')]
+              assert len(stats) == 1, 'Expected an embedded R8 stats record'
+              metadata = json.loads(bundle.read(stats[0]))
+              assert isinstance(metadata, dict) and metadata, 'Invalid optimizer stats'
+              print(json.dumps({'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+                                'raw_dex_bytes': raw,
+                                'production_raw_dex_bytes': 27270480,
+                                'below_10_mb': raw < 10_000_000,
+                                'r8_metadata': metadata}, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motivefx-android-release-candidate
+          path: |
+            mobile/android/app/build/outputs/bundle/release/app-release.aab
+            mobile/android-release-dex.json
+          if-no-files-found: error
+          retention-days: 7
