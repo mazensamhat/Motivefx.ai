@@ -90,7 +90,7 @@ export function evaluateResearchMissions(missions:ResearchMission[],opportunitie
       if(e.risk===previous.risk&&(e.score==null?null:Math.floor(e.score/10))===(previous.score==null?null:Math.floor(previous.score/10))&&e.summary.replace(/[\d.,]+/g,"#")===previous.summary.replace(/[\d.,]+/g,"#"))return [];
       return `${e.symbol}: recorded assessment changed`;
     }).join("; ");
-    return {...m,fingerprint,updateDay:day,updatesToday:todayCount(m)+1,events:[{id:`${m.id}-${now.getTime()}`,at:now.toISOString(),kind:"evidence" as const,summary:`${changes}. Review the sources; this is not independent corroboration.`.slice(0,700),evidence:matches},...m.events].slice(0,12)};
+    return {...m,fingerprint,updateDay:day,updatesToday:todayCount(m)+1,events:[{id:`${m.id}-${now.getTime()}`,at:now.toISOString(),kind:"evidence" as const,summary:`${changes||"Matching coverage changed; a missing observation is not proof of no activity"}. Review the sources; this is not independent corroboration.`.slice(0,700),evidence:matches},...m.events].slice(0,12)};
   });
   return {missions:changed?normalizeResearchMissions(next):next,changed,updates};
 }
