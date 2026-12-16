@@ -96,3 +96,5 @@
   .research-evidence-list p { -webkit-line-clamp:2; }
   .research-mission-record,.research-evidence-detail { padding:16px; }
 }
+
+.research-saved{margin-top:32px;border-top:1px solid var(--border);padding-top:24px}.research-saved-list article{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}.research-saved-list small{flex:1;min-width:160px}.research-comparison{overflow:auto;max-width:100%;margin-top:20px}.research-comparison table{border-collapse:collapse;width:100%;min-width:500px}.research-comparison th,.research-comparison td{text-align:left;vertical-align:top;padding:12px;border:1px solid var(--border);max-width:300px;overflow-wrap:anywhere}.research-comparison caption{text-align:left;margin-bottom:12px}
