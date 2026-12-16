@@ -58,7 +58,7 @@ const TIER_LABELS: Record<PricingTierId, string> = {
   pro: "Pro",
   ultra: "Ultra",
   ultra_plus: "Ultra+",
-  elite: "Elite",
+  elite: "Legacy annual",
 };
 
 const FEATURE_LABELS: Partial<Record<EntitlementFeature, string>> = {

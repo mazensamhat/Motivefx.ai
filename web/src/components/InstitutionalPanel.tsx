@@ -7,7 +7,7 @@ import type { PricingTierId } from "../config/pricingTiers";
 
 /** Matches apps/site api-metering hourly caps for public intel API. */
 function apiHourlyQuotaLabel(tier: PricingTierId): string {
-  if (tier === "elite") return "Elite ≈ 2000 req/hr";
+  if (tier === "elite") return "Legacy annual ≈ 2000 req/hr";
   return "Ultra+ ≈ 600 req/hr";
 }
 
@@ -123,7 +123,7 @@ function ConciergeSection({ canOnboarding }: { canOnboarding: boolean }) {
           {canOnboarding ? "VIP concierge & onboarding" : "Concierge support"}
         </h2>
         <span className="home-section-sub">
-          {canOnboarding ? "Elite · 1 business day" : "Ultra+ · 1 business day"}
+          {canOnboarding ? "Legacy annual · 1 business day" : "Ultra+ · 1 business day"}
         </span>
       </div>
       <p className="phase2-muted">

@@ -3,7 +3,7 @@ import path from "path";
 import sharp from "sharp";
 
 const dir = path.resolve("mobile/store-screenshots/iap-review");
-const files = fs.readdirSync(dir).filter((f) => f.startsWith("asc-review-") && f.endsWith(".png") && !f.includes("1284x2778"));
+const files = fs.readdirSync(dir).filter((f) => f.startsWith("asc-review-") && !f.includes("elite") && f.endsWith(".png") && !f.includes("1284x2778"));
 
 for (const f of files) {
   const out = path.join(dir, f.replace(".png", "-1284x2778.png"));

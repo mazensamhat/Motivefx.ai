@@ -1,4 +1,4 @@
-import { Check, Sparkles, Star } from "lucide-react";
+import { Check, Star } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   PRICING_FEATURE_MATRIX,
@@ -143,7 +143,7 @@ export function TierPricing() {
         <div className="module-pricing-header">
           <h3 className="pricing-terminal-title">Your plan</h3>
           <p className="tier-pricing-current">
-            <strong>{currentTier.replace("_", " ").toUpperCase()}</strong>
+            <strong>{currentTier === "elite" ? "LEGACY ANNUAL" : currentTier.replace("_", " ").toUpperCase()}</strong>
             {" — "}no higher plans are available. Manage your existing subscription from Account.
           </p>
         </div>
@@ -176,7 +176,7 @@ export function TierPricing() {
         </p>
         {subscribed && (
           <p className="tier-pricing-current">
-            Your plan: <strong>{currentTier.replace("_", " ").toUpperCase()}</strong>
+            Your plan: <strong>{currentTier === "elite" ? "LEGACY ANNUAL" : currentTier.replace("_", " ").toUpperCase()}</strong>
           </p>
         )}
       </div>
@@ -193,11 +193,6 @@ export function TierPricing() {
               {t.featured && (
                 <span className="tier-pricing-badge">
                   <Star size={12} /> Most popular
-                </span>
-              )}
-              {t.id === "elite" && (
-                <span className="tier-pricing-badge elite">
-                  <Sparkles size={12} /> VIP
                 </span>
               )}
               <h4>{t.name}</h4>
@@ -227,7 +222,6 @@ export function TierPricing() {
                     <li>Beta features · concierge support</li>
                   </>
                 )}
-                {t.id === "elite" && <li>White-glove onboarding · early AI models · product feedback</li>}
               </ul>
               {isCurrent ? (
                 <span className="tier-pricing-owned">
@@ -246,8 +240,6 @@ export function TierPricing() {
                       : "Loading…"
                     : native && nativeIap
                       ? "Subscribe in app"
-                      : t.id === "elite"
-                        ? "Get Elite"
                         : "Start free trial"}
                 </button>
               )}

@@ -19,10 +19,14 @@ export const APPLE_PRODUCT_IDS = {
   pro: "Pro",
   ultra: "Ultra",
   ultra_plus: "Ultra.Plus",
-  elite: "Elite",
 } as const;
 
-export type IntelligenceTierId = keyof typeof APPLE_PRODUCT_IDS;
+// Historical identity is retained only for restoring and recognizing paid access.
+const RESTORABLE_PRODUCT_IDS = {...APPLE_PRODUCT_IDS, elite: "Elite"} as const;
+export type IntelligenceTierId = keyof typeof RESTORABLE_PRODUCT_IDS;
+export function isPurchasableTier(value:unknown):value is keyof typeof APPLE_PRODUCT_IDS {
+  return typeof value === "string" && Object.hasOwn(APPLE_PRODUCT_IDS,value);
+}
 
 /** RevenueCat entitlement ids — one per tier (exact match to intelligenceTier). */
 export const TIER_ENTITLEMENTS: IntelligenceTierId[] = [
@@ -106,13 +110,14 @@ async function configureIapUnlocked(appUserId?: string | null): Promise<boolean>
 }
 
 function productIdForTier(tier: IntelligenceTierId): string {
-  return APPLE_PRODUCT_IDS[tier];
+  return RESTORABLE_PRODUCT_IDS[tier];
 }
 
 function pickPackageForTier(
   packages: PurchasesPackage[],
   tier: IntelligenceTierId
 ): PurchasesPackage | null {
+  if (!isPurchasableTier(tier)) return null;
   const productId = productIdForTier(tier);
   // Exact store product identity only. Generic monthly/annual package hints
   // can charge a different tier when the requested product is missing.
@@ -142,7 +147,7 @@ async function purchaseTierUnlocked(tier: IntelligenceTierId, appUserId: string)
   tier?: IntelligenceTierId;
   error?: string;
 }> {
-  if (tier === "elite") return { ok: false, error: "Elite is no longer available for new purchases." };
+  if (!isPurchasableTier(tier)) return { ok: false, error: "This plan is no longer available for new purchases." };
   if (!(await configureIapUnlocked(appUserId))) {
     return { ok: false, error: "In-app purchases are not configured yet." };
   }
@@ -250,7 +255,7 @@ export function extractTransactionId(customerInfo: CustomerInfo): string | null 
 }
 
 export function isValidTier(value: string | undefined | null): value is IntelligenceTierId {
-  return Boolean(value && Object.hasOwn(APPLE_PRODUCT_IDS, value));
+  return Boolean(value && Object.hasOwn(RESTORABLE_PRODUCT_IDS, value));
 }
 
 export const configureIap = (userId?: string | null) => exclusive(() => configureIapUnlocked(userId));
