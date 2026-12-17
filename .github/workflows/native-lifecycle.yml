@@ -21,3 +21,4 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm --prefix mobile ci --ignore-scripts
       - run: npm --prefix mobile run typecheck
+      - run: node mobile/scripts/verify-reader-entitlements.cjs
