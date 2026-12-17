@@ -1,6 +1,5 @@
-/** Push native capabilities are included only in an explicitly enabled build.
- * Current production/preview builds remain inactive. */
+/** iOS is a reader without APNs. Android delivery remains explicitly gated at runtime. */
 module.exports = ({ config }) => ({
   ...config,
-  plugins: [...(config.plugins ?? []), ...(process.env.EXPO_PUBLIC_PUSH_ENABLED === 'true' ? ['expo-notifications'] : [])],
+  plugins: [...(config.plugins ?? []), './plugins/withReaderEntitlements'],
 });
