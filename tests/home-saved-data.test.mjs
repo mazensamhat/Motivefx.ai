@@ -86,7 +86,7 @@ test('Today retains actual source context without presenting heuristic weights a
 });
 
 for(const [holding,signal,expected] of [
- ['A','NVDA',0],['NVDA','A',0],['NVDA','NVDAX',0],['NVDA','',0],
+ ['A','NVDA',0],['NVDA','A',0],['NVDA','NVDAX',0],['NVDA','',0],['A','A',1],
  ['','NVDA',0],['NVDA','NVDA',1],[' $nvda ','NVDA',1],['NVDA',' $nvda ',1],
 ]) test(`Today relevance requires exact nonempty identity: ${JSON.stringify(holding)} vs ${JSON.stringify(signal)}`,async()=>{
  const f=await fixture({count:1,trackedSymbols:[holding],shared:async()=>({whales:[],lines:[],markets:[],congressTrades:[],options:[{symbol:signal,type:'call',volOiRatio:5,premium:50000,timestamp:new Date().toISOString()}],penny:[],collectedAt:new Date().toISOString()})});

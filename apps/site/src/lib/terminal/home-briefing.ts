@@ -1,4 +1,4 @@
-import {researchPriority} from "../../../../../packages/shared/src/research-priority";
+import {matchesTrackedSymbol, researchPriority} from "../../../../../packages/shared/src/research-priority";
 import {evidenceFromOpportunity} from "../../../../../packages/shared/src/research-missions";
 import { portfolioSnapshot } from "./portfolio";
 import { getSharedHomeFeeds } from "./shared-home-feeds";
@@ -144,12 +144,6 @@ function opportunitySummary(o: Record<string, unknown> | undefined): string | nu
   return `${lead}. Review its sources and limitations.`;
 }
 
-function symbolMatch(tracked: Set<string>, opportunitySymbol: string): boolean {
-  const normalize = (value: string) => value.trim().replace(/^\$/, "").toUpperCase();
-  const sym = normalize(opportunitySymbol);
-  return !!sym && [...tracked].some(value => normalize(value) === sym);
-}
-
 function matchedFeedSignals(
   module: string,
   symbols: string[],
@@ -158,7 +152,7 @@ function matchedFeedSignals(
   if (!symbols.length) return 0;
   const tracked = new Set(symbols.map((s) => s.toUpperCase()));
   return opportunities.filter(
-    (o) => o.module === module && symbolMatch(tracked, String(o.symbol ?? ""))
+    (o) => o.module === module && matchesTrackedSymbol(tracked, String(o.symbol ?? ""))
   ).length;
 }
 
@@ -215,7 +209,7 @@ function ledgerPulseFromContext(ctx: HomeUserContext, opportunities: Array<Recor
 }
 
 function personalizedIntelFromContext(ctx: HomeUserContext, opportunities: Array<Record<string, unknown>>) {
-  const radarHits = opportunities.filter((o) => symbolMatch(ctx.tracked, String(o.symbol ?? "")));
+  const radarHits = opportunities.filter((o) => matchesTrackedSymbol(ctx.tracked, String(o.symbol ?? "")));
 
   let coverageLine: string | null = null;
   if (ctx.tracked.size > 0) {
