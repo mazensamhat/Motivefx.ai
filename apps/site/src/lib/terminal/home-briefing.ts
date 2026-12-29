@@ -477,7 +477,7 @@ export async function buildHomeBriefing(opts: {
     item.rankingScore = Math.round(rankOpportunity(item, userContext?.tracked ?? new Set())*10)/10;
     const researchEvidence=evidenceFromOpportunity(item);
     item.priorityReasons=researchEvidence?researchPriority(researchEvidence,userContext?.tracked??new Set(),intelPrefs?.researchMissions??[],(intelPrefs?.themeWatchlist??[]).map(t=>t.theme)):[];
-    item.relevance = userContext?.tracked.has(String(item.symbol).toUpperCase()) ? "Matches your holdings or watchlist" : "Market context; no saved-symbol match";
+    item.relevance = userContext && matchesTrackedSymbol(userContext.tracked,String(item.symbol)) ? "Matches your holdings or watchlist" : "Market context; no saved-symbol match";
     item.conflictingEvidence = quality.kind === "derived" ? ["This is a proxy; direct transaction evidence is unavailable."] : ["One source is available; independent corroboration is not established."];
     item.invalidatedBy = item.module === "betting" ? "A newer line, event start, or a missing consensus feed." : item.module === "predictions" ? "Market expiry, resolution, or a material price update." : "A stale observation or a newer conflicting source update.";
   }

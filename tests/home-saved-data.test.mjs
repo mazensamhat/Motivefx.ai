@@ -96,4 +96,6 @@ for(const [holding,signal,expected] of [
  assert.equal(brief.personalized.radarSignalCount,expected);
  assert.equal(brief.personalized.radarHits.length,expected);
  assert.equal(brief.moduleSummaries.find(row=>row.module==='trades').newSignals,expected);
+ assert.equal(brief.opportunities[0].relevance,expected?'Matches your holdings or watchlist':'Market context; no saved-symbol match');
+ assert.equal(brief.opportunities[0].priorityReasons.includes('Matches your holdings or watchlist'),!!expected);
 });
