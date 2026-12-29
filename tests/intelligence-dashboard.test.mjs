@@ -120,7 +120,7 @@ test("portfolio intelligence enriches holdings without counting simulated or set
       evidenceJson: JSON.stringify([{ market: "crypto" }]),
       signalEvidenceJson: JSON.stringify([{ provider: "CoinGecko", group: "market_momentum" }]),
     }),
-    signal("NVDA", 67, "2026-10-05T12:00:00Z"),
+    signal("NVDA", 67, "2026-10-05T12:00:00Z", { signalEvidenceJson: JSON.stringify([{ provider: "Stock feed", group: "market_momentum" }]) }),
     signal("BTC", 75, "2026-10-04T12:00:00Z", { evidenceJson: JSON.stringify([{ market: "crypto" }]) }),
   ];
   testState.dnaRows = [
@@ -160,11 +160,9 @@ test("portfolio intelligence enriches holdings without counting simulated or set
   assert.equal(btc.signalChange, 16.3);
   assert.deepEqual(btc.evidence, ["CoinGecko: market momentum"]);
   assert.equal(dashboard.attention[0].symbol, "BTC");
-  assert.deepEqual(dashboard.commonDrivers, [
-    { driver: "Liquidity", count: 2 },
-    { driver: "Macro", count: 1 },
-    { driver: "AI Capex", count: 1 },
-  ]);
+  assert.deepEqual(dashboard.commonDrivers.map(driver => [driver.driver, driver.count]), [["market momentum", 2]]);
+  assert.deepEqual(dashboard.commonDrivers[0].observations.map(observation => [observation.symbol, observation.providers]), [["BTC", ["CoinGecko"]], ["NVDA", ["Stock feed"]]]);
+  assert.match(dashboard.driverNote, /not measured correlation/);
 });
 
 test("discovery marks user-relevant signals first while preserving market identity", async () => {

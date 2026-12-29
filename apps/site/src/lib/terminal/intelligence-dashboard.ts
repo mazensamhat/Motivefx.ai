@@ -149,32 +149,32 @@ export async function buildPortfolioIntelligence(userId: string) {
     };
   });
 
-  const dnaRows = symbols.length
-    ? await prisma.marketDnaSnapshot.findMany({
-        where: { asset: { in: symbols } },
-        orderBy: { recordedAt: "desc" },
-        take: Math.min(300, Math.max(50, symbols.length * 4)),
-      })
-    : [];
-  const seenDna = new Set<string>();
-  const driverCounts = new Map<string, number>();
-  for (const row of dnaRows) {
-    const asset = row.asset.toUpperCase();
-    if (seenDna.has(asset)) continue;
-    seenDna.add(asset);
-    try {
-      const drivers = JSON.parse(row.primaryDriversJson) as unknown;
-      if (Array.isArray(drivers)) {
-        for (const raw of drivers.slice(0, 5)) {
-          const label = typeof raw === "string" ? raw : raw && typeof raw === "object" ? String((raw as Record<string, unknown>).label ?? (raw as Record<string, unknown>).name ?? "") : "";
-          if (!label) continue;
-          driverCounts.set(label, (driverCounts.get(label) ?? 0) + 1);
-        }
-      }
-    } catch {
-      /* ignore malformed historical rows */
+  // Shared context comes from the same market-matched observations used above.
+  // Historical DNA rows lack reliable market identity and remain stored untouched.
+  const sharedGroups = new Map<string, Map<string, { symbol: string; market: MarketKey; providers: string[]; observedAt: string }>>();
+  for (const asset of assets) {
+    const market = holdingMarket(asset.module);
+    if (market === "unknown") continue;
+    const latest = grouped.get(`${market}:${asset.symbol}`)?.[0];
+    if (!latest) continue;
+    const evidence = [...parseArray(latest.evidenceJson), ...parseArray(latest.signalEvidenceJson)];
+    for (const ev of evidence) {
+      if (typeof ev.group !== "string" || !ev.group.trim()) continue;
+      const label = ev.group.trim().replace(/_/g, " ").toLowerCase();
+      const holdingKey = `${market}:${asset.symbol}`;
+      const observations = sharedGroups.get(label) ?? new Map();
+      const observation = observations.get(holdingKey) ?? { symbol: asset.symbol, market, providers: [], observedAt: latest.recordedAt.toISOString() };
+      const provider = typeof ev.provider === "string" ? ev.provider.trim() : "";
+      if (provider && !observation.providers.includes(provider)) observation.providers.push(provider);
+      observations.set(holdingKey, observation);
+      sharedGroups.set(label, observations);
     }
   }
+  const commonDrivers = [...sharedGroups.entries()]
+    .filter(([, observations]) => observations.size > 1)
+    .sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]))
+    .slice(0, 8)
+    .map(([driver, observations]) => ({ driver, count: observations.size, observations: [...observations.values()].slice(0, 8) }));
 
   const moduleCounts: Record<string, number> = {};
   for (const asset of enrichedAssets) moduleCounts[asset.module] = (moduleCounts[asset.module] ?? 0) + 1;
@@ -207,7 +207,8 @@ export async function buildPortfolioIntelligence(userId: string) {
     assets: enrichedAssets,
     sports: openBets.slice(0, 12),
     predictions: openPredictions.slice(0, 12),
-    commonDrivers: [...driverCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([driver, count]) => ({ driver, count })),
+    commonDrivers,
+    driverNote: "Groups shared by at least two distinct saved market instruments in their latest sampled observations. Repeated records count once per instrument. Up to eight groups and eight source observations per group are shown. Shared evidence groups are recorded context, not measured correlation or proof of a causal driver; missing group or provider data remains unknown.",
     attention,
     comparisonCoverage: {
       sampledSnapshots: signalRows.length,
