@@ -26,7 +26,7 @@ with sync_playwright() as p:
         assert toggles.nth(0).get_attribute('aria-expanded')=='true'
         assert toggles.nth(1).get_attribute('aria-expanded')=='false'
         assert 'Model: V4' in panel.locator('.v2-replay-timeline').inner_text()
-        assert panel.locator('.v2-replay-timeline time').get_attribute('datetime')==r.NOW
+        assert panel.locator('.v2-replay-timeline > div > time').get_attribute('datetime')==r.NOW
         toggles.nth(1).click()
         assert toggles.nth(0).get_attribute('aria-expanded')=='false'
         assert toggles.nth(1).get_attribute('aria-expanded')=='true'
