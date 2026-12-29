@@ -84,7 +84,6 @@ jobs:
               ratios = {field: r8['stats'].get(field) for field in fields}
               print(json.dumps({'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                                 'raw_dex_bytes': raw,
-                                'production_raw_dex_bytes': 27270480,
                                 'below_10_mb': raw < 10_000_000,
                                 'ratios': ratios}, indent=2))
               if raw >= 10_000_000:
