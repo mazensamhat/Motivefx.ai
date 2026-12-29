@@ -74,7 +74,8 @@ jobs:
               result, = json.loads(pathlib.Path('android-release-analysis.json').read_text())['results']
               app = result['basic']['appInfo']
               assert app['packageName'] == 'com.motivefx.app', app
-              assert int(app['versionCode']) == 1, app
+              expected_version = json.loads(pathlib.Path('app.json').read_text())['expo']['android']['versionCode']
+              assert int(app['versionCode']) == expected_version, app
               analysis = result['optimization']['bundleAnalysisResult']
               assert int(analysis['uncompressedDexSizeBytes']) == raw, analysis
               r8 = analysis['r8Json']
