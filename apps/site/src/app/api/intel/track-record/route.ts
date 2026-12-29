@@ -9,7 +9,23 @@ import { OUTCOME_EVALUATOR_VERSION, summarizeCalibration } from "@/lib/ops/outco
 export const dynamic = "force-dynamic";
 
 function evidenceConfidence(row: { engineVersion: string; confidence: number | null } | undefined) {
-  return row && ["MOTIVE_SIGNAL_V4_3_EVIDENCE_CONFIDENCE","MOTIVE_SIGNAL_V4_4_SOURCE_QUALITY"].includes(row.engineVersion) ? row.confidence : null;
+  return row && ["MOTIVE_SIGNAL_V4_3_EVIDENCE_CONFIDENCE","MOTIVE_SIGNAL_V4_4_SOURCE_QUALITY"].includes(row.engineVersion) ? validScore(row.confidence) : null;
+}
+
+function validScore(value: number | null | undefined) {
+  return value != null && Number.isFinite(value) && value >= 0 && value <= 100 ? Math.round(value * 10) / 10 : null;
+}
+
+function replayMarket(raw: string) {
+  for (const ev of parseEvidence(raw)) {
+    const market = typeof ev.market === "string" ? ev.market.toLowerCase() : "";
+    if (["stocks", "penny", "crypto", "sports", "predictions"].includes(market)) return market;
+    const id = typeof ev.id === "string" ? ev.id.toLowerCase() : "";
+    for (const [prefix, name] of [["opp-crypto-", "crypto"], ["opp-penny-", "penny"], ["opp-betting-", "sports"], ["opp-pred-", "predictions"], ["opp-stock-", "stocks"], ["opp-trades-", "stocks"]]) {
+      if (id.startsWith(prefix)) return name;
+    }
+  }
+  return "unknown";
 }
 
 function parseEvidence(raw: string) {
@@ -85,20 +101,26 @@ export async function GET() {
 
     const bySymbol = new Map<string, typeof latest>();
     for (const row of latest) {
-      const key = row.symbol.toUpperCase();
+      const symbol = row.symbol.trim().toUpperCase();
+      if (!symbol) continue;
+      const key = `${replayMarket(row.evidenceJson)}:${symbol}`;
       const rows = bySymbol.get(key) ?? [];
       if (rows.length < 8) rows.push(row);
       bySymbol.set(key, rows);
     }
 
-    const replay = [...bySymbol.entries()].slice(0, 18).map(([symbol, rows]) => {
-      const current = rows[0], previous = rows[1];
-      const currentSignal = current?.motiveSignal ?? null;
-      const previousSignal = previous?.motiveSignal ?? null;
+    const replay = [...bySymbol.values()].slice(0, 18).map((rows) => {
+      const current = rows[0]!;
+      const market = replayMarket(current.evidenceJson);
+      const previous = market !== "unknown" && current.engineVersion.trim()
+        ? rows.find(row => row.engineVersion === current.engineVersion && row.recordedAt.getTime() < current.recordedAt.getTime()) : undefined;
+      const currentSignal = validScore(current.motiveSignal);
+      const previousSignal = validScore(previous?.motiveSignal);
       const latestOutcome = rows.flatMap((r) => r.outcomes.map((o) => ({ ...o, predictedConf: evidenceConfidence(r) == null ? null : o.predictedConf, snapshotAt: r.recordedAt.toISOString() })))
         .find((o) => o.outcome !== "PENDING") ?? null;
       return {
-        symbol,
+        symbol: current.symbol.trim().toUpperCase(),
+        market,
         currentSignal,
         previousSignal,
         delta: currentSignal != null && previousSignal != null ? Math.round((currentSignal - previousSignal) * 10) / 10 : null,
@@ -109,7 +131,7 @@ export async function GET() {
         evidence: evidenceSummary(current?.signalEvidenceJson ?? current?.evidenceJson ?? "[]"),
         latestOutcome,
         history: rows.map((row) => ({
-          motiveSignal: row.motiveSignal,
+          motiveSignal: validScore(row.motiveSignal),
           confidence: evidenceConfidence(row),
           stance: row.stance,
           recordedAt: row.recordedAt.toISOString(),
@@ -148,6 +170,10 @@ export async function GET() {
         ? `Track Record is based on the latest ${resolvedOutcomes} market-grounded resolved outcomes (up to 5,000 records, not an all-time total). The score is historical reliability, not a forecast probability.`
         : `Track Record is collecting resolved outcomes. ${resolvedOutcomes}/${minimumResolvedForScore} minimum resolved outcomes available; no score is shown yet.`,
       replay,
+      replayCoverage: {
+        sampledSnapshots: latest.length, sampleLimit: 300,
+        note: "Replay uses the latest 300 snapshots, up to eight per recorded market/symbol, 18 returned instruments and 12 displayed cards. Movement compares the nearest strictly older observation from the same model version, not a fixed-period return. Missing market identity or compatible observations remain unknown. Outcome and calibration samples have separate coverage.",
+      },
     });
   } catch (error) {
     return accessErrorResponse(error);
