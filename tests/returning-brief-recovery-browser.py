@@ -32,7 +32,8 @@ with sync_playwright() as p:
         page.evaluate("window.__qaSinceMode='ok'")
         panel.get_by_role('button',name='Retry brief').click()
         panel.get_by_text('Missing prior comparisons remain unknown.',exact=True).wait_for()
-        assert page.evaluate("localStorage.getItem('motivefx_last_home_seen_v2')")==r.NOW
+        assert page.evaluate("localStorage.getItem('motivefx_last_home_seen_v2:qa')")==r.NOW
+        assert page.evaluate("localStorage.getItem('motivefx_last_home_seen_v2')")==PRIOR
         urls=page.evaluate('window.__qaSinceUrls')
         assert len(urls)==3,urls
         from urllib.parse import urlparse,parse_qs
