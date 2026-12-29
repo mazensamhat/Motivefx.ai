@@ -323,28 +323,50 @@ export async function buildSinceAway(userId: string, sinceIso: string) {
       select: { id: true, module: true, symbol: true, title: true, body: true, confidence: true, createdAt: true },
     }),
   ]);
-  const grouped = groupSignals(rows);
-  const changes = [...grouped.entries()].map(([symbol, history]) => {
+  const grouped = new Map<string, SignalRow[]>();
+  for (const row of rows) {
+    const symbol = row.symbol.trim().toUpperCase();
+    if (!symbol) continue;
+    const key = `${inferSignalMarket(row)}:${symbol}`;
+    const history = grouped.get(key) ?? [];
+    if (history.length < 12) history.push(row);
+    grouped.set(key, history);
+  }
+  let comparableSymbols = 0, unavailableSymbols = 0, unchangedSymbols = 0;
+  const changes = [...grouped.values()].flatMap((history) => {
     const latest = history[0]!;
-    const oldest = history[history.length - 1]!;
+    const comparable = history.filter(row => !!latest.engineVersion.trim() && row.engineVersion === latest.engineVersion && row.recordedAt.getTime() < latest.recordedAt.getTime());
+    const oldest = comparable[comparable.length - 1];
     const current = safeSignal(latest.motiveSignal);
-    const start = safeSignal(oldest.motiveSignal);
-    return {
-      symbol,
+    const start = oldest ? safeSignal(oldest.motiveSignal) : null;
+    if (current == null || start == null || inferSignalMarket(latest) === "unknown") { unavailableSymbols++; return []; }
+    comparableSymbols++;
+    const delta = Math.round((current - start) * 10) / 10;
+    const latestView = latest.stance?.trim().toLowerCase();
+    const priorView = oldest?.stance?.trim().toLowerCase();
+    const viewChanged = !!latestView && !!priorView && latestView !== priorView;
+    if (delta === 0 && !viewChanged) { unchangedSymbols++; return []; }
+    return [{
+      symbol: latest.symbol.trim().toUpperCase(),
       market: inferSignalMarket(latest),
       currentSignal: current,
-      delta: current != null && start != null ? Math.round((current - start) * 10) / 10 : null,
+      delta,
+      changeKind: delta !== 0 ? "score_change" : "model_view_change",
       stance: latest.stance,
       recordedAt: latest.recordedAt.toISOString(),
-    };
+    }];
   }).sort((a, b) => Math.abs(b.delta ?? 0) - Math.abs(a.delta ?? 0)).slice(0, 12);
   return {
     since: bounded.toISOString(),
     generatedAt: new Date().toISOString(),
     changes,
+    comparisonCoverage: {
+      sampledSnapshots: rows.length, sampleLimit: 500, comparableSymbols, unavailableSymbols, unchangedSymbols,
+      note: "Comparisons use up to the latest 500 snapshots in this window and up to 12 per symbol/market. Missing or incompatible prior observations remain unknown; unchanged snapshots are omitted.",
+    },
     alerts: alerts.map((a) => ({ ...a, createdAt: a.createdAt.toISOString() })),
     summary: changes.length || alerts.length
       ? `${changes.length} notable signal update(s) and ${alerts.length} alert(s) were recorded since your last visit.`
-      : "No notable recorded signal changes or alerts since your last visit.",
+      : "No material signal updates were established in the sampled comparisons. Review coverage before inferring that nothing changed.",
   };
 }
