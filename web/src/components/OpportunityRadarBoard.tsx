@@ -38,8 +38,7 @@ export type RadarCardModel = {
   affectedAssets: string[];
   status: string;
   statusTone: RadarStatusTone;
-  delta: number;
-  sparkline: number[];
+  delta: number | null;
   category: RadarCategory;
   band: RadarBand;
 };
@@ -56,7 +55,7 @@ const CATEGORY_ICONS: Record<RadarCategory, typeof Cpu> = {
 const LEGEND: { band: RadarBand; label: string }[] = [
   { band: "strong", label: "Strong" },
   { band: "moderate", label: "Moderate" },
-  { band: "weakening", label: "Weakening" },
+  { band: "weakening", label: "Lower signal" },
   { band: "high_risk", label: "High Risk" },
 ];
 
@@ -71,39 +70,25 @@ function inferCategory(title: string, module?: string): RadarCategory {
   return module === "betting" || module === "predictions" ? "macro" : "industrial";
 }
 
-function statusFrom(score: number, delta: number, risk?: string): { status: string; tone: RadarStatusTone } {
-  if (risk === "high" || risk === "extreme" || score < 55) {
+function statusFrom(delta: number | null, risk?: string): { status: string; tone: RadarStatusTone } {
+  if (risk === "high" || risk === "extreme") {
     return { status: "HIGH RISK", tone: "risk" };
   }
-  if (delta < -2 || score < 70) {
-    return { status: "WEAKENING", tone: "weakening" };
-  }
-  if (delta >= 4 && score >= 80) {
-    return { status: "GROWING FAST", tone: "growing" };
-  }
-  if (delta > 0 || score >= 75) {
-    return { status: "STRENGTHENING", tone: "growing" };
-  }
-  return { status: "STABLE", tone: "stable" };
+  if (delta == null) return { status: "CHANGE UNAVAILABLE", tone: "stable" };
+  if (delta < 0) return { status: "SCORE LOWER", tone: "weakening" };
+  if (delta > 0) return { status: "SCORE HIGHER", tone: "growing" };
+  return { status: "SCORE UNCHANGED", tone: "stable" };
 }
 
 function bandFrom(score: number, tone: RadarStatusTone): RadarBand {
-  if (tone === "risk" || score < 55) return "high_risk";
-  if (tone === "weakening" || score < 70) return "weakening";
+  if (tone === "risk") return "high_risk";
+  if (score < 70) return "weakening";
   if (score >= 80) return "strong";
   return "moderate";
 }
 
-function buildSparkline(score: number, delta: number): number[] {
-  const end = Math.max(20, Math.min(98, Math.round(score)));
-  const start = Math.max(20, Math.min(98, end - delta * 2));
-  const steps = 6;
-  return Array.from({ length: 7 }, (_, i) => {
-    const t = i / steps;
-    const base = start + (end - start) * t;
-    const wobble = Math.sin(i * 1.3) * 1.5;
-    return Math.round(Math.max(15, Math.min(99, base + wobble)));
-  });
+function reportedDelta(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 100 ? value : null;
 }
 
 export function mapThemesToRadarCards(views: ProbabilityView[]): RadarCardModel[] {
@@ -112,8 +97,8 @@ export function mapThemesToRadarCards(views: ProbabilityView[]): RadarCardModel[
     .slice(0, 6)
     .map((v) => {
       const score = v.probability;
-      const delta = Math.round(v.deltaVsPrior ?? (v.direction === "up" ? 3 : v.direction === "down" ? -3 : 0));
-      const { status, tone } = statusFrom(score, delta);
+      const delta = reportedDelta(v.deltaVsPrior);
+      const { status, tone } = statusFrom(delta);
       return {
         id: v.id,
         title: v.theme,
@@ -122,14 +107,13 @@ export function mapThemesToRadarCards(views: ProbabilityView[]): RadarCardModel[
         horizon: v.timing ?? "30–90 days",
         description:
           v.supportingFactors?.[0]?.replace(/^[^:]+:\s*/, "") ||
-          `Theme probability ${score}% with model confidence ${v.confidence}%.`,
+          "Source explanation unavailable. Review supporting evidence and limitations.",
         drivers: (v.supportingFactors ?? []).slice(0, 3),
         beneficiaries: (v.beneficiaries ?? []).slice(0, 3),
         affectedAssets: (v.relatedSymbols ?? []).slice(0, 3),
         status,
         statusTone: tone,
         delta,
-        sparkline: buildSparkline(score, delta),
         category: inferCategory(v.theme, v.module),
         band: bandFrom(score, tone),
       };
@@ -139,11 +123,8 @@ export function mapThemesToRadarCards(views: ProbabilityView[]): RadarCardModel[
 export function mapOpportunitiesToRadarCards(opps: HomeOpportunity[]): RadarCardModel[] {
   return opps.slice(0, 8).map((o) => {
     const score = o.probability ?? o.confidence;
-    const delta = Math.round(
-      (o as HomeOpportunity & { deltaVsPrior?: number }).deltaVsPrior ??
-        (o.direction === "up" ? 3 : o.direction === "down" ? -3 : 1)
-    );
-    const { status, tone } = statusFrom(score, delta, o.riskLevel);
+    const delta = reportedDelta(o.deltaVsPrior);
+    const { status, tone } = statusFrom(delta, o.riskLevel);
     const title = o.symbol.length <= 24 ? `${o.symbol} · ${o.title}` : o.title;
     return {
       id: o.id,
@@ -151,14 +132,13 @@ export function mapOpportunitiesToRadarCards(opps: HomeOpportunity[]): RadarCard
       signalScore: score,
       confidence: o.modelConfidence ?? o.confidence,
       horizon: "Near-term desk window",
-      description: o.reasons?.[0] ?? `${o.symbol} signal at ${score}% strength.`,
+      description: o.reasons?.[0] ?? `${o.symbol}: source explanation unavailable.`,
       drivers: (o.reasons ?? o.signals ?? []).slice(0, 3),
       beneficiaries: (o.beneficiaries ?? o.signals ?? []).slice(0, 3),
       affectedAssets: [o.symbol, ...(o.genomeThemes ?? [])].slice(0, 3),
       status,
       statusTone: tone,
       delta,
-      sparkline: buildSparkline(score, delta),
       category: inferCategory(o.title, o.module),
       band: bandFrom(score, tone),
     };
@@ -183,27 +163,6 @@ function SignalGauge({ score, band }: { score: number; band: RadarBand }) {
       <strong>{pct}</strong>
       <span className="or-gauge-caption">Signal</span>
     </div>
-  );
-}
-
-function Sparkline({ values, tone }: { values: number[]; tone: RadarStatusTone }) {
-  if (!values.length) return null;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = Math.max(1, max - min);
-  const w = 120;
-  const h = 28;
-  const pts = values
-    .map((v, i) => {
-      const x = (i / Math.max(1, values.length - 1)) * w;
-      const y = h - ((v - min) / span) * (h - 4) - 2;
-      return `${x},${y}`;
-    })
-    .join(" ");
-  return (
-    <svg className={`or-spark tone-${tone}`} viewBox={`0 0 ${w} ${h}`} aria-hidden>
-      <polyline points={pts} fill="none" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
   );
 }
 
@@ -344,8 +303,9 @@ export function OpportunityRadarBoard({
       {howOpen && (
         <div className="or-how-panel" role="region" aria-label="How Opportunity Radar works">
           <p>
-            Each card is a developing situation ranked by signal strength. Drivers show corroboration;
-            beneficiaries and affected assets show cascade exposure. Educational context only — not advice.
+            Each card shows current signal context. Score changes appear only when a prior comparison is supplied.
+            Trend charts are unavailable without recorded history. Drivers summarize supplied evidence;
+            repeated sources do not establish independent corroboration. Educational context only — not advice.
           </p>
         </div>
       )}
@@ -421,12 +381,10 @@ export function OpportunityRadarBoard({
                     <div className={`or-status tone-${card.statusTone}`}>
                       <span>{card.status}</span>
                       <em>
-                        {card.delta > 0 ? "+" : ""}
-                        {card.delta} pts
+                        {card.delta == null ? "Prior comparison unavailable" : `${card.delta > 0 ? "+" : ""}${card.delta} pts`}
                       </em>
                     </div>
                     <p className="or-desc">{card.description}</p>
-                    <Sparkline values={card.sparkline} tone={card.statusTone} />
                     <div className="or-meta-grid">
                       <div>
                         <p className="or-meta-label">Key Drivers</p>
