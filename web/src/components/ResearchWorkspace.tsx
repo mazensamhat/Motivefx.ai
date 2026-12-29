@@ -4,6 +4,7 @@ import {useAuth} from "../hooks/useAuth";
 import {apiPost} from "../lib/api";
 import type {HomeBriefing,HomeOpportunity,TabId} from "../types";
 import {evidenceFromOpportunity,matchingMissionEvidence,RESEARCH_MARKETS,safeResearchUrl,type ResearchEvidence,type ResearchMission} from "../../../packages/shared/src/research-missions";
+import {collectEvidenceDesk,evidenceDeskKey,filterDeskEvidence} from "../../../packages/shared/src/evidence-desk";
 import "../styles/research-workspace.css";
 import {SavedResearchDesk} from "./SavedResearchDesk";
 import {FeatureGate} from "./FeatureGate";
@@ -20,17 +21,22 @@ export function ResearchWorkspace({briefing:b,onReview,onNavigate,onPrefsChanged
   const [watches,setWatches]=useState(()=>["#research-watches","#v2-watch-agents"].includes(window.location.hash));
   const [pane,setPane]=useState<Pane>(paneFromHash),[form,setForm]=useState(false),[question,setQuestion]=useState(""),[terms,setTerms]=useState(""),[market,setMarket]=useState("all"),[days,setDays]=useState("14");
   const [pending,setPending]=useState(false),[error,setError]=useState<string|null>(null),[local,setLocal]=useState<{owner:string;missions:ResearchMission[]}|null>(null);
-  const [missionId,setMissionId]=useState<string|null>(null),[selected,setSelected]=useState<ResearchEvidence|null>(null),[query,setQuery]=useState(""),[filter,setFilter]=useState("all");
+  const [missionId,setMissionId]=useState<string|null>(null),[selected,setSelected]=useState<string|null>(null),[query,setQuery]=useState(""),[filter,setFilter]=useState("all");
   const version=JSON.stringify(b.researchMissions??[]);
   useEffect(()=>{setLocal(null);},[owner,version]);
+  useEffect(()=>{setSelected(null);setMissionId(null);setQuery("");setFilter("all");},[owner]);
   useEffect(()=>{mounted.current=true;const change=()=>{setPane(paneFromHash());setWatches(["#research-watches","#v2-watch-agents"].includes(window.location.hash));};window.addEventListener("hashchange",change);return()=>{mounted.current=false;window.removeEventListener("hashchange",change);};},[]);
   useEffect(()=>{if(form)questionRef.current?.focus();},[form]);
   const missions=local?.owner===owner?local.missions:b.researchMissions??[];
   const evidence=useMemo(()=>b.opportunities.map(evidenceFromOpportunity).filter((item):item is ResearchEvidence=>!!item),[b.opportunities]);
   const relevantIds=new Set([...(b.personalized?.radarHits??[]).map(item=>item.id),...missions.filter(m=>m.status==="active").flatMap(m=>matchingMissionEvidence(m,evidence).map(e=>e.id))]);
   const ranked=[...b.opportunities].sort((a,z)=>(z.priorityReasons?.length??Number(relevantIds.has(z.id)))-(a.priorityReasons?.length??Number(relevantIds.has(a.id)))||(z.rankingScore??z.confidence)-(a.rankingScore??a.confidence));
-  const visible=evidence.filter(item=>(filter==="all"||item.market===filter)&&`${item.symbol} ${item.summary} ${item.provider}`.toLowerCase().includes(query.toLowerCase()));
-  const focused=selected??visible[0]??null;
+  const deskEntries=useMemo(()=>collectEvidenceDesk(evidence,isAuthenticated?missions:[]),[evidence,missions,isAuthenticated]);
+  const visible=filterDeskEvidence(deskEntries,query,filter);
+  const focusedEntry=visible.find(item=>item.key===selected)??visible[0]??null;
+  const focused=focusedEntry?.evidence??null;
+  const historical=focusedEntry?.origin==="mission";
+  const currentOpportunity=focusedEntry?.origin==="brief"?b.opportunities.find(item=>item.id===focused?.id):undefined;
   const mission=missions.find(item=>item.id===missionId)??missions[0];
   const active=missions.filter(item=>statusLabel(item)==="active");
   const latest=missions.flatMap(m=>m.events.filter(e=>e.kind==="evidence").map(event=>({mission:m,event}))).sort((a,z)=>Date.parse(z.event.at)-Date.parse(a.event.at)).slice(0,3);
@@ -45,7 +51,7 @@ export function ResearchWorkspace({briefing:b,onReview,onNavigate,onPrefsChanged
     }catch(e){if(mounted.current&&ownerRef.current===account)setError(e instanceof Error?e.message:"Mission could not be saved.");}
     finally{pendingRef.current=false;if(mounted.current)setPending(false);}
   }
-  function inspect(item:ResearchEvidence){setSelected(item);choose("evidence");}
+  function inspect(item:ResearchEvidence){setSelected(evidenceDeskKey(item));setQuery("");setFilter("all");choose("evidence");}
   const saved=b.moduleSummaries.reduce<number|null>((total,item)=>total==null||item.count==null?null:total+item.count,0);
   return <section className="research-shell" data-pane={pane} id="research-workspace" aria-label="Motive research workspace">
     <header className="research-hero"><div><p className="research-kicker">WORKSPACE / {pane==="today"?"OVERVIEW":pane==="missions"?"RESEARCH":"SOURCE INTELLIGENCE"}</p><h1>{pane==="today"?"Today":pane==="missions"?"Research Missions":"Evidence Desk"}</h1><p>{pane==="today"?`${b.greeting||"Your daily brief"}. Your interests, evidence, and open questions.`:pane==="missions"?"Focused questions. A continuing record of what changed.":"Inspect the source. Separate observation from interpretation."}</p></div><button type="button" className="research-primary" onClick={()=>start()}><Plus size={15}/> New mission</button></header>
@@ -69,10 +75,39 @@ export function ResearchWorkspace({briefing:b,onReview,onNavigate,onPrefsChanged
       <div className="research-missions-grid"><div className="research-mission-list">{missions.map(item=><button type="button" key={item.id} aria-pressed={mission?.id===item.id} onClick={()=>setMissionId(item.id)}><span className="research-row"><span className="research-pill">{statusLabel(item)}</span><small>{marketName[item.market]}</small></span><strong>{item.question}</strong><small>{item.terms.join(" · ")}</small><span className="research-row"><small>Ends {stamp(item.expiresAt)}</small><ChevronRight size={16}/></span></button>)}{!missions.length&&<div className="research-empty"><Focus size={27}/><h3>Your first mission starts with a question.</h3><p>Save an objective and explicit matching terms. Relevant fresh evidence is recorded during the existing hourly checks.</p></div>}</div><article className="research-mission-record">{mission?<><div className="research-row"><span className="research-kicker">MISSION RECORD</span><span className="research-pill">{statusLabel(mission)}</span></div><h3>{mission.question}</h3><p>Watching {mission.terms.join(", ")} · {marketName[mission.market]}</p><div className="research-actions">{["active","paused"].includes(statusLabel(mission))&&<><button type="button" disabled={pending} onClick={()=>void change({action:mission.status==="active"?"pause":"resume",id:mission.id})}>{mission.status==="active"?<Pause size={14}/>:<Play size={14}/>} {mission.status==="active"?"Pause":"Resume"}</button><button type="button" disabled={pending} onClick={()=>void change({action:"complete",id:mission.id})}><Check size={14}/>Complete</button></>}{["completed","expired"].includes(statusLabel(mission))&&<button type="button" disabled={pending} onClick={()=>void change({action:"remove",id:mission.id})}>Remove saved mission</button>}</div>
         <h4>Recent evidence history</h4><div className="research-timeline">{mission.events.map(event=><div key={event.id}><small>{stamp(event.at)}</small><p>{event.summary}</p>{event.evidence.map(item=><button type="button" key={item.id} onClick={()=>inspect(item)}><FileText size={15}/><span>{item.symbol}<small>{item.provider} · observed {stamp(item.observedAt)}</small></span><ArrowUpRight size={14}/></button>)}</div>)}</div><div className="research-notice">{matchingMissionEvidence(mission,evidence).length} matching item(s) in the current snapshot. Current matches become recorded history only when a scheduled check saves a material update. Recent history is bounded.</div></>:<p className="research-empty">Select a saved mission to examine its question and evidence record.</p>}</article></div>
     </>}</section>}
-    {pane==="evidence"&&<section id="research-evidence"><div className="research-section-title"><div><span className="research-kicker">OPEN THE REASONING</span><h2>Evidence Desk</h2><p>Source observations, model interpretation, and the limits of what we know.</p></div><span className="research-pill">Read-only research</span></div><div className="research-filters"><label><Search size={17}/><input aria-label="Search evidence" value={query} onChange={event=>{setQuery(event.target.value);setSelected(null);}} placeholder="Find a symbol, topic or source"/></label><select aria-label="Evidence market" value={filter} onChange={event=>{setFilter(event.target.value);setSelected(null);}}>{RESEARCH_MARKETS.map(value=><option key={value} value={value}>{marketName[value]}</option>)}</select></div>
-      <div className="research-evidence-grid"><div className="research-evidence-list">{visible.map(item=><button type="button" key={item.id} aria-pressed={focused?.id===item.id} onClick={()=>setSelected(item)}><span className="research-row"><span className="research-kicker">{marketName[item.market]??item.market}</span><span className="research-pill">{item.kind==="derived"?"Proxy":item.freshness}</span></span><strong>{item.symbol}</strong><p>{item.summary}</p><small>{item.provider} · {stamp(item.observedAt)}</small></button>)}{!visible.length&&<p className="research-empty">No evidence matches this view. Try another market or search term.</p>}</div><article className="research-evidence-detail">{focused?<><div className="research-row"><span className="research-kicker">EVIDENCE FILE</span><span className="research-pill">{focused.kind==="derived"?"Derived proxy":focused.kind==="observed"?"Source observation":"Evidence type unavailable"}</span></div><h3>{focused.symbol}</h3><p className="research-observation">{focused.summary}</p><dl><div><dt>Reported source</dt><dd>{focused.provider}</dd></div><div><dt>Observed</dt><dd>{stamp(focused.observedAt)}</dd></div><div><dt>Source freshness</dt><dd>{focused.freshness}</dd></div><div><dt>Motive Signal</dt><dd>{focused.score==null?"Unavailable":`${focused.score}/100`} <small>Model context, not a win probability</small></dd></div></dl><h4>Conflicting or missing evidence</h4><ul>{focused.limitations.map((item,index)=><li key={index}>{item}</li>)}</ul><h4>What would change this view</h4><p>{focused.invalidatedBy}</p>{safeResearchUrl(focused.sourceUrl)?<a href={safeResearchUrl(focused.sourceUrl)} target="_blank" rel="noopener noreferrer">Open source reference <ArrowUpRight size={14}/></a>:<p className="research-caption">An original-record link was not supplied with this observation. The source label alone does not establish independent corroboration.</p>}
-        <div className="research-actions">{b.opportunities.find(item=>item.id===focused.id)&&<><button type="button" onClick={()=>onReview(b.opportunities.find(item=>item.id===focused.id)!)}><BookOpen size={15}/>Full research detail</button><button type="button" onClick={()=>start(b.opportunities.find(item=>item.id===focused.id)!)}><Flag size={15}/>Follow with a mission</button></>}</div></>:<p className="research-empty">Select an observation to examine its provenance and limitations.</p>}</article></div>
-    <FeatureGate feature="decision_history"><SavedResearchDesk current={focused}/></FeatureGate></section>}
+    {pane==="evidence"&&<section id="research-evidence">
+      <div className="research-section-title"><div><span className="research-kicker">OPEN THE REASONING</span><h2>Evidence Desk</h2><p>Search the current brief and your recorded mission evidence. Historical copies retain their original source context.</p></div><span className="research-pill">Read-only research</span></div>
+      <div className="research-filters">
+        <label><Search size={17}/><input aria-label="Search evidence" value={query} onChange={event=>{setQuery(event.target.value);setSelected(null);}} placeholder="Find a symbol, source or mission"/></label>
+        <select aria-label="Evidence market" value={filter} onChange={event=>{setFilter(event.target.value);setSelected(null);}}>{RESEARCH_MARKETS.map(value=><option key={value} value={value}>{marketName[value]}</option>)}</select>
+      </div>
+      <div className="research-evidence-grid">
+        <div className="research-evidence-list">
+          {visible.map(entry=>{const item=entry.evidence;return <button type="button" key={entry.key} aria-pressed={focusedEntry?.key===entry.key} onClick={()=>setSelected(entry.key)}>
+            <span className="research-row"><span className="research-kicker">{marketName[item.market]??item.market}</span><span className="research-pill">{entry.origin==="mission"?"Mission record":item.kind==="derived"?"Proxy":item.freshness}</span></span>
+            <strong>{item.symbol}</strong><p>{item.summary}</p><small>{entry.origin==="brief"?"Current brief":"Historical copy"} · {item.provider} · {stamp(item.observedAt)}</small>
+          </button>;})}
+          {!visible.length&&<p className="research-empty">No evidence matches this view. Try another market or search term.</p>}
+        </div>
+        <article className="research-evidence-detail">{focused?<>
+          <div className="research-row"><span className="research-kicker">EVIDENCE FILE</span><span className="research-pill">{focused.kind==="derived"?"Derived proxy":focused.kind==="observed"?"Source observation":"Evidence type unavailable"}</span></div>
+          <h3>{focused.symbol}</h3><p className="research-observation">{focused.summary}</p>
+          <dl>
+            <div><dt>Record context</dt><dd>{historical?"Historical mission record":"Current brief"}</dd></div>
+            <div><dt>Reported source</dt><dd>{focused.provider}</dd></div>
+            <div><dt>Observed</dt><dd>{stamp(focused.observedAt)}</dd></div>
+            <div><dt>{historical?"Freshness when recorded":"Source freshness"}</dt><dd>{focused.freshness}</dd></div>
+            <div><dt>Motive Signal</dt><dd>{focused.score==null?"Unavailable":`${focused.score}/100`} <small>Model context, not a win probability</small></dd></div>
+          </dl>
+          {!!focusedEntry?.recordedIn.length&&<p className="research-caption">Recorded {stamp(focusedEntry.recordedAt)} · {focusedEntry.recordedIn.map(item=>item.question).join("; ")}. A recorded copy is not a new provider update or independent corroboration.</p>}
+          <h4>Conflicting or missing evidence</h4><ul>{focused.limitations.map((item,index)=><li key={index}>{item}</li>)}</ul>
+          <h4>What would change this view</h4><p>{focused.invalidatedBy}</p>
+          {safeResearchUrl(focused.sourceUrl)?<a href={safeResearchUrl(focused.sourceUrl)} target="_blank" rel="noopener noreferrer">Open source reference <ArrowUpRight size={14}/></a>:<p className="research-caption">An original-record link was not supplied with this observation. The source label alone does not establish independent corroboration.</p>}
+          {currentOpportunity&&<div className="research-actions"><button type="button" onClick={()=>onReview(currentOpportunity)}><BookOpen size={15}/>Full research detail</button><button type="button" onClick={()=>start(currentOpportunity)}><Flag size={15}/>Follow with a mission</button></div>}
+        </>:<p className="research-empty">Select an observation to examine its provenance and limitations.</p>}</article>
+      </div>
+      <FeatureGate feature="decision_history"><SavedResearchDesk current={focused}/></FeatureGate>
+    </section>}
     <footer className="research-footer"><span><ShieldCheck size={14}/>Your decisions stay yours.</span><button type="button" onClick={()=>onNavigate("stocks")}>Explore market desks <ArrowRight size={14}/></button></footer>
   </section>;
 }
