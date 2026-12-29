@@ -18,6 +18,7 @@ import {
   APP_VERSION,
   BUNDLE_ID_IOS,
   IOS_BUILD_NUMBER,
+  ANDROID_VERSION_CODE,
   LEGAL,
 } from "../config";
 import { login, mapNetworkError, persistSession, register, verify2fa } from "../lib/api";
@@ -305,7 +306,7 @@ export function AuthScreen({ onRequestDeleteAccount, onContinueWithoutAccount }:
             : `Informational only. Not financial advice. ${APP_DISPLAY_NAME} provides market research and analytics — not brokerage, sportsbook, or investment advice. This app does not direct you to purchase subscriptions on the website.`}
         </Text>
         <Text style={styles.buildTag}>
-          Build {APP_VERSION} ({IOS_BUILD_NUMBER}) · {Platform.OS === "ios" ? BUNDLE_ID_IOS : "com.motivefx.app"}
+          Build {APP_VERSION} ({Platform.OS === "ios" ? IOS_BUILD_NUMBER : ANDROID_VERSION_CODE}) · {Platform.OS === "ios" ? BUNDLE_ID_IOS : "com.motivefx.app"}
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>
