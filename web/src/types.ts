@@ -264,6 +264,9 @@ export interface MarketGenome {
   traits: Array<{ key: string; value: string | number; source?: string }>;
   relatedThemes: string[];
   relatedNodes: string[];
+  provider?: string;
+  observedAt?: string | null;
+  coverageNote?: string;
   updatedAt: string;
 }
 

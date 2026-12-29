@@ -8,6 +8,7 @@ import type {
 } from "../types";
 import { apiPost, apiPut } from "../lib/api";
 import { SignalGraphRadial } from "./SignalGraphRadial";
+import "../styles/genome-traits.css";
 
 interface Props {
   briefing: HomeBriefing;
@@ -22,6 +23,7 @@ interface Props {
 }
 
 const HORIZONS = ["7 days", "30 days", "30–90 days", "6–12 months"] as const;
+const observedStamp = (value?: string | null) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString() : "Unavailable";
 
 export function Phase2IntelPanels({
   briefing,
@@ -307,29 +309,25 @@ export function Phase2IntelPanels({
         </p>
       </section>
 
-      {(briefing.marketGenomes?.length ?? 0) > 0 && (
-        <section className="home-section phase2-card">
+        <section className="home-section phase2-card" aria-label="Market Genome evidence">
           <div className="home-section-header">
             <h2>
               <Sparkles size={18} /> Market Genome
             </h2>
-            <span className="home-section-sub">Trait map for radar hits</span>
+            <span className="home-section-sub">Supplied observation traits</span>
           </div>
+          {!briefing.marketGenomes?.length && <p className="phase2-muted">Market Genome is unavailable without a supplied symbol observation. Review source coverage in Evidence Desk.</p>}
           <div className="phase2-genome-grid">
-            {briefing.marketGenomes!.slice(0, 4).map((g) => (
+            {(briefing.marketGenomes ?? []).slice(0, 4).map((g) => (
               <article key={`${g.module}-${g.symbol}`} className="phase2-genome">
                 <strong>{g.symbol}</strong>
-                <span className="phase2-muted">{g.relatedThemes.slice(0, 2).join(" · ")}</span>
-                <div className="phase2-chip-list compact">
-                  {g.relatedNodes.slice(0, 3).map((n) => (
-                    <span key={n}>{n}</span>
-                  ))}
-                </div>
+                <p className="phase2-muted">Reported source: {g.provider ?? "Source not provided"}<br/>Observed: {g.observedAt && Number.isFinite(Date.parse(g.observedAt)) ? <time dateTime={g.observedAt}>{observedStamp(g.observedAt)}</time> : "Unavailable"}</p>
+                <dl className="phase2-genome-traits">{(g.traits ?? []).slice(0,8).map((trait,index)=><div key={`${trait.key}-${index}`}><dt>{({signal_strength:"Signal strength /100",reported_context:"Reported context"} as Record<string,string>)[trait.key]??trait.key.replaceAll("_"," ")}</dt><dd>{trait.value}</dd></div>)}</dl>
+                <p className="phase2-muted">{g.coverageNote ?? "Source provenance is unavailable for this record. Treat it as unverified context."}</p>
               </article>
             ))}
           </div>
         </section>
-      )}
     </div>
   );
 }
