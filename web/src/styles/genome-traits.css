@@ -1,0 +1,5 @@
+.phase2-genome-traits{display:grid;gap:8px;margin:12px 0;min-width:0}
+.phase2-genome-traits>div{display:grid;gap:2px;min-width:0}
+.phase2-genome-traits dt{font-size:.75rem;opacity:.8}
+.phase2-genome-traits dd{margin:0;overflow-wrap:anywhere}
+.phase2-genome>strong,.phase2-genome .phase2-muted{overflow-wrap:anywhere}

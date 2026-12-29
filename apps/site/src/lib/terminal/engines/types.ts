@@ -109,6 +109,9 @@ export interface MarketGenome {
   traits: GenomeTrait[];
   relatedThemes: string[];
   relatedNodes: string[];
+  provider?: string;
+  observedAt?: string | null;
+  coverageNote?: string;
   updatedAt: string;
 }
 
