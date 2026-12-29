@@ -145,12 +145,9 @@ function opportunitySummary(o: Record<string, unknown> | undefined): string | nu
 }
 
 function symbolMatch(tracked: Set<string>, opportunitySymbol: string): boolean {
-  const sym = opportunitySymbol.toUpperCase().replace(/^\$/, "");
-  if (tracked.has(sym)) return true;
-  for (const t of tracked) {
-    if (t.includes(sym) || sym.includes(t)) return true;
-  }
-  return false;
+  const normalize = (value: string) => value.trim().replace(/^\$/, "").toUpperCase();
+  const sym = normalize(opportunitySymbol);
+  return !!sym && [...tracked].some(value => normalize(value) === sym);
 }
 
 function matchedFeedSignals(

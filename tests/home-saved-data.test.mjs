@@ -7,7 +7,7 @@ const require = createRequire(new URL('../web/package.json',import.meta.url));
 const ts=require('typescript');
 async function load(path,mocks={}) {
  const module={exports:{}};
- vm.runInNewContext(ts.transpileModule(await readFile(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{
+ vm.runInNewContext(ts.transpileModule(await readFile(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{
   module,exports:module.exports,console,setTimeout,clearTimeout,
   require:name=>{if(name in mocks)return mocks[name];throw Error(`Unmocked ${name}`);},
  });return module.exports;
@@ -17,10 +17,10 @@ const priority=await load("../packages/shared/src/research-priority.ts",{"./rese
 const saved=await load('../packages/shared/src/saved-data-state.ts');
 const provenance=await load('../packages/shared/src/provenance.ts');
 const quality=await load('../apps/site/src/lib/terminal/data-quality.ts',{'../../../../../packages/shared/src/provenance':provenance});
-async function fixture({failed=false,count=0,shared}={}) {
+async function fixture({failed=false,count=0,trackedSymbols,shared}={}) {
  let reads=0;
  const api=await load('../apps/site/src/lib/terminal/home-briefing.ts',{
-  './portfolio':{portfolioSnapshot:async()=>{reads++;if(failed)throw Error('pool unavailable');return {counts:{trades:count,penny:0,crypto:0},symbols:{trades:count?['NVDA']:[],penny:[],crypto:[]}};}},
+  './portfolio':{portfolioSnapshot:async()=>{reads++;if(failed)throw Error('pool unavailable');return {counts:{trades:count,penny:0,crypto:0},symbols:{trades:trackedSymbols ?? (count?['NVDA']:[]),penny:[],crypto:[]}};}},
   './data-quality':quality,
   '../../../../../packages/shared/src/research-priority':priority,
   '../../../../../packages/shared/src/research-missions':research,
@@ -83,4 +83,17 @@ test('Today retains actual source context without presenting heuristic weights a
   assert.doesNotMatch(text,/\d+(?:\.\d+)?%\s*signal (?:attention|strength)/i);
   assert.match(text,/sources and limitations/);
  }
+});
+
+for(const [holding,signal,expected] of [
+ ['A','NVDA',0],['NVDA','A',0],['NVDA','NVDAX',0],['NVDA','',0],
+ ['','NVDA',0],['NVDA','NVDA',1],[' $nvda ','NVDA',1],['NVDA',' $nvda ',1],
+]) test(`Today relevance requires exact nonempty identity: ${JSON.stringify(holding)} vs ${JSON.stringify(signal)}`,async()=>{
+ const f=await fixture({count:1,trackedSymbols:[holding],shared:async()=>({whales:[],lines:[],markets:[],congressTrades:[],options:[{symbol:signal,type:'call',volOiRatio:5,premium:50000,timestamp:new Date().toISOString()}],penny:[],collectedAt:new Date().toISOString()})});
+ const brief=await f.api.buildHomeBriefing({userId:'owner'});
+ assert.equal(brief.personalized.holdingsCount,1);
+ assert.equal(brief.opportunities.length,1,'Unrelated feed evidence remains available for research');
+ assert.equal(brief.personalized.radarSignalCount,expected);
+ assert.equal(brief.personalized.radarHits.length,expected);
+ assert.equal(brief.moduleSummaries.find(row=>row.module==='trades').newSignals,expected);
 });
