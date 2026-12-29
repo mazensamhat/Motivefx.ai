@@ -266,22 +266,34 @@ export async function buildMarketClose(userId: string | null) {
     for (const p of portfolios) for (const h of parseHoldings(p.holdingsJson)) if (h.symbol) relevant.add(String(h.symbol).toUpperCase());
     for (const w of watchlist) relevant.add(w.symbol.toUpperCase());
   }
-  const grouped = groupSignals(rows);
-  const changes = [...grouped.entries()].flatMap(([symbol, history]) => {
-    if (!history.length) return [];
+  const grouped = new Map<string, SignalRow[]>();
+  for (const row of rows) {
+    const symbol = row.symbol.trim().toUpperCase();
+    if (!symbol) continue;
+    const key = `${inferSignalMarket(row)}:${symbol}`;
+    const history = grouped.get(key) ?? [];
+    if (history.length < 12) history.push(row);
+    grouped.set(key, history);
+  }
+  let comparableSymbols = 0, unavailableSymbols = 0, unchangedSymbols = 0;
+  const changes = [...grouped.values()].flatMap((history) => {
     const latest = history[0]!;
-    const oldest = history[history.length - 1]!;
+    const compatible = history.filter(row => !!latest.engineVersion.trim() && row.engineVersion === latest.engineVersion && row.recordedAt.getTime() < latest.recordedAt.getTime());
+    const oldest = compatible[compatible.length - 1];
     const current = safeSignal(latest.motiveSignal);
-    const prior = safeSignal(oldest.motiveSignal);
+    const prior = oldest ? safeSignal(oldest.motiveSignal) : null;
+    const delta = current != null && prior != null && inferSignalMarket(latest) !== "unknown" ? Math.round((current - prior) * 10) / 10 : null;
+    if (delta == null) unavailableSymbols++;
+    else { comparableSymbols++; if (delta === 0) unchangedSymbols++; }
     return [{
-      symbol,
+      symbol: latest.symbol.trim().toUpperCase(),
       market: inferSignalMarket(latest),
       currentSignal: current,
       startSignal: prior,
-      delta: current != null && prior != null ? Math.round((current - prior) * 10) / 10 : null,
+      delta,
       evidenceConfidence: recordedEvidenceConfidence(latest),
       stance: latest.stance,
-      relevant: relevant.has(symbol),
+      relevant: relevant.has(latest.symbol.trim().toUpperCase()),
       latestAt: latest.recordedAt.toISOString(),
       evidence: evidenceSummary(latest),
     }];
@@ -295,7 +307,11 @@ export async function buildMarketClose(userId: string | null) {
     strengthened,
     weakened,
     carry,
-    summary: `${strengthened.length} signals strengthened and ${weakened.length} weakened in the recorded window. ${carry.filter((x) => x.relevant).length} carry item(s) overlap your holdings or watchlist.`,
+    comparisonCoverage: {
+      sampledSnapshots: rows.length, sampleLimit: 1600, comparableSymbols, unavailableSymbols, unchangedSymbols,
+      note: "Comparisons use up to the latest 1,600 snapshots in the last 36 hours and up to 12 per symbol/market. Only strictly older observations from the same model version are comparable. Missing comparisons remain unknown; this is not a complete market session.",
+    },
+    summary: `${strengthened.length} signals strengthened and ${weakened.length} weakened among the sampled compatible comparisons. ${carry.filter((x) => x.relevant).length} carry item(s) overlap your holdings or watchlist.`,
     disclaimer: "Recorded signal changes are historical context, not a forecast or instruction.",
   };
 }
