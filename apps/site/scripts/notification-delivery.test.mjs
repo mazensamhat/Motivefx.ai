@@ -129,8 +129,39 @@ for(const [status,kind] of [[429,'retry'],[503,'retry'],[400,'failed'],[401,'fai
 test('push timeout is unknown and stale device ticket requests revocation',async()=>{
   const pushJob={...job,channel:'expo_push'};
   const pushRecipient={...recipient,pushToken:'ExponentPushToken[fixture]'};
-  assert.equal((await sendDelivery(pushJob,pushRecipient,{enabled:true,fetcher:async()=>{throw Error('timeout');}})).kind,'unknown');
-  assert.equal((await sendDelivery(pushJob,pushRecipient,{enabled:true,fetcher:async()=>Response.json({data:{status:'error',details:{error:'DeviceNotRegistered'}}})})).kind,'revoke_device');
+  assert.equal((await sendDelivery(pushJob,pushRecipient,{enabled:true,now:()=>now,fetcher:async()=>{throw Error('timeout');}})).kind,'unknown');
+  assert.equal((await sendDelivery(pushJob,pushRecipient,{enabled:true,now:()=>now,fetcher:async()=>Response.json({data:{status:'error',details:{error:'DeviceNotRegistered'}}})})).kind,'revoke_device');
+});
+
+test('visible push requests high priority and only the remaining event lifetime',async()=>{
+  const requests=[];
+  let clock=now;
+  const pushJob={...job,channel:'expo_push',expiresAt:now+90_500};
+  const options={enabled:true,now:()=>clock,fetcher:async(url,init)=>{requests.push({url,body:JSON.parse(init.body)});return Response.json({data:{status:'ok',id:'push-fixture'}});}};
+  const pushRecipient={...recipient,pushToken:'ExponentPushToken[fixture]'};
+  assert.equal((await sendDelivery(pushJob,pushRecipient,options)).kind,'accepted');
+  clock+=50_000;
+  assert.equal((await sendDelivery(pushJob,pushRecipient,options)).kind,'accepted');
+  assert.ok(requests.every(request=>request.url==='https://exp.host/--/api/v2/push/send'));
+  assert.equal(requests[0].body.priority,'high');
+  assert.equal(requests[0].body.channelId,'motivefx-alerts');
+  assert.equal(requests[0].body.ttl,90);
+  assert.equal(requests[1].body.ttl,40);
+  assert.deepEqual(requests[0].body.data,{eventKey:job.key,path:'/terminal/'});
+  assert.deepEqual(requests[1].body.data,requests[0].body.data);
+});
+
+test('push provider lifetime cannot exceed the existing maximum event age',async()=>{
+  let body;
+  await sendDelivery({...job,channel:'expo_push',expiresAt:now+MAX_DELIVERY_AGE_MS*10},{...recipient,pushToken:'ExponentPushToken[fixture]'},{enabled:true,now:()=>now,fetcher:async(url,init)=>{body=JSON.parse(init.body);return Response.json({data:{status:'ok',id:'push-fixture'}});}});
+  assert.equal(body.ttl,MAX_DELIVERY_AGE_MS/1000-60);
+});
+
+for(const [change,clock] of [[{expiresAt:now},now],[{expiresAt:now+999},now],[{expiresAt:NaN},now],[{createdAt:Infinity},now],[{createdAt:now+1},now],[{},NaN]]) test(`invalid or expired push lifetime blocks provider I/O: ${JSON.stringify(change)} at ${clock}`,async()=>{
+  let calls=0;
+  const result=await sendDelivery({...job,channel:'expo_push',...change},{...recipient,pushToken:'ExponentPushToken[fixture]'},{enabled:true,now:()=>clock,fetcher:async()=>{calls++;throw Error('must not send');}});
+  assert.deepEqual(result,{kind:'failed',code:'event_expired'});
+  assert.equal(calls,0);
 });
 test('unsubscribe token is stable, scoped and tamper-evident',()=>{
   const secret='a'.repeat(32);

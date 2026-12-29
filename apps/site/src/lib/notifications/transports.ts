@@ -1,5 +1,5 @@
 import type { DeliveryJob, DeliveryRecipient } from "./policy";
-import { safeNotificationContent } from "./policy";
+import { MAX_DELIVERY_AGE_MS, safeNotificationContent } from "./policy";
 import type { ProviderResult } from "./worker";
 
 function escapeHtml(value: string): string {
@@ -31,6 +31,7 @@ export async function sendDelivery(job: DeliveryJob, recipient: DeliveryRecipien
   unsubscribeUrl?: string;
   postalAddress?: string;
   expoAccessToken?: string;
+  now?: () => number;
   fetcher?: typeof fetch;
 }): Promise<ProviderResult> {
   if (!options.enabled) return { kind: "failed", code: "delivery_disabled" };
@@ -53,12 +54,16 @@ export async function sendDelivery(job: DeliveryJob, recipient: DeliveryRecipien
     } catch { return { kind: "retry", code: "email_transport_uncertain" }; }
   }
   if (!recipient.pushToken) return { kind: "failed", code: "device_unavailable" };
+  const sentAt = (options.now ?? Date.now)();
+  const ttl = Math.floor((Math.min(job.expiresAt, job.createdAt + MAX_DELIVERY_AGE_MS) - sentAt) / 1000);
+  if (!Number.isFinite(sentAt) || !Number.isFinite(job.createdAt) || !Number.isFinite(job.expiresAt) ||
+      job.createdAt > sentAt || !Number.isFinite(ttl) || ttl < 1) return { kind: "failed", code: "event_expired" };
   try {
     const response = await fetcher("https://exp.host/--/api/v2/push/send", {
       method: "POST", signal: AbortSignal.timeout(10_000),
       headers: { "Content-Type": "application/json", Accept: "application/json",
         ...(options.expoAccessToken ? { Authorization: `Bearer ${options.expoAccessToken}` } : {}) },
-      body: JSON.stringify({ to: recipient.pushToken, title: content.title, body: content.body.slice(0, 160), sound: "default", channelId: "motivefx-alerts", data: { eventKey: job.key, path: content.path } }),
+      body: JSON.stringify({ to: recipient.pushToken, title: content.title, body: content.body.slice(0, 160), sound: "default", channelId: "motivefx-alerts", priority: "high", ttl, data: { eventKey: job.key, path: content.path } }),
     });
     if (response.status === 429) return { kind: "retry", code: "push_rate_limited" };
     // Expo does not offer our durable exactly-once key. Ambiguous network/5xx

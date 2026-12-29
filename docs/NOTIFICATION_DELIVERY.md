@@ -4,6 +4,13 @@ This package supplies the backend for Motive Daily email and closed-app Expo
 push. It is **inactive by default**. It does not install a schedule, send mail or
 push, change customer consent, register devices, or apply a production migration.
 
+Controlled production checkpoint (2026-12-29): the owner approved the three
+staged migrations and storage/Android registration activation. Automatic sending
+remains disabled. Provider receipt, Android display and notification-open evidence,
+plus the remaining lock-screen/outbox limits, are recorded in
+[Android push acceptance](ANDROID_PUSH_ACCEPTANCE_2026_12.md). The prerequisite
+checklist below still applies before general sending activation.
+
 ## What is implemented
 
 - An additive durable outbox, per-user consent records, device records, and receipt
