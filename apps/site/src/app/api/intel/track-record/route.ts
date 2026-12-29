@@ -145,7 +145,7 @@ export async function GET() {
         snapshotAt: row.snapshot.recordedAt.toISOString(),
       })),
       note: resolvedOutcomes >= minimumResolvedForScore
-        ? `Track Record is based on ${resolvedOutcomes} market-grounded resolved outcomes. The score is historical reliability, not a forecast probability.`
+        ? `Track Record is based on the latest ${resolvedOutcomes} market-grounded resolved outcomes (up to 5,000 records, not an all-time total). The score is historical reliability, not a forecast probability.`
         : `Track Record is collecting resolved outcomes. ${resolvedOutcomes}/${minimumResolvedForScore} minimum resolved outcomes available; no score is shown yet.`,
       replay,
     });
