@@ -82,7 +82,7 @@ export interface ConsensusHistoryPoint {
 export interface ScenarioBranch {
   id: string;
   label: string;
-  probability: number;
+  probability: number | null;
   effects: string[];
   invalidators?: string[];
 }
