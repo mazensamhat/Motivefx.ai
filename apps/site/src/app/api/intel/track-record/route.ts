@@ -38,13 +38,18 @@ function parseEvidence(raw: string) {
   }
 }
 
-function evidenceSummary(raw: string) {
-  return parseEvidence(raw).slice(0, 5).map((ev) => ({
-    provider: String(ev.provider ?? "source"),
-    group: String(ev.group ?? ev.market ?? "evidence"),
-    observedAt: typeof ev.observedAt === "string" ? ev.observedAt : null,
-    confidence: typeof ev.confidence === "number" ? ev.confidence : null,
-  }));
+function evidenceSummary(primary: string | undefined, fallback: string | undefined) {
+  const preferred = parseEvidence(primary ?? "[]");
+  const rows = preferred.length ? preferred : parseEvidence(fallback ?? "[]");
+  return rows.slice(0, 5).map((ev) => {
+    const group = typeof ev.group === "string" ? ev.group : typeof ev.market === "string" ? ev.market : "";
+    return {
+      provider: typeof ev.provider === "string" && ev.provider.trim() ? ev.provider.trim() : null,
+      group: group.trim() || null,
+      observedAt: typeof ev.observedAt === "string" && Number.isFinite(Date.parse(ev.observedAt)) ? ev.observedAt : null,
+      confidence: typeof ev.confidence === "number" ? validScore(ev.confidence) : null,
+    };
+  });
 }
 
 export async function GET() {
@@ -128,7 +133,7 @@ export async function GET() {
         stance: current?.stance ?? null,
         engineVersion: current?.engineVersion ?? null,
         recordedAt: current?.recordedAt.toISOString() ?? null,
-        evidence: evidenceSummary(current?.signalEvidenceJson ?? current?.evidenceJson ?? "[]"),
+        evidence: evidenceSummary(current.signalEvidenceJson, current.evidenceJson),
         latestOutcome,
         history: rows.map((row) => ({
           motiveSignal: validScore(row.motiveSignal),
@@ -136,7 +141,7 @@ export async function GET() {
           stance: row.stance,
           recordedAt: row.recordedAt.toISOString(),
           engineVersion: row.engineVersion,
-          evidence: evidenceSummary(row.signalEvidenceJson || row.evidenceJson),
+          evidence: evidenceSummary(row.signalEvidenceJson, row.evidenceJson),
           outcomes: row.outcomes.map((o) => ({
             ...o,
             predictedConf: evidenceConfidence(row) == null ? null : o.predictedConf,
