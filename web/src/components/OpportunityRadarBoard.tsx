@@ -30,7 +30,7 @@ export type RadarCardModel = {
   id: string;
   title: string;
   signalScore: number;
-  confidence: number;
+  confidence: number | null;
   horizon: string;
   description: string;
   drivers: string[];
@@ -91,6 +91,10 @@ function reportedDelta(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 100 ? value : null;
 }
 
+function reportedConfidence(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+}
+
 export function mapThemesToRadarCards(views: ProbabilityView[]): RadarCardModel[] {
   return views
     .filter((v) => v.id.startsWith("theme-"))
@@ -103,7 +107,7 @@ export function mapThemesToRadarCards(views: ProbabilityView[]): RadarCardModel[
         id: v.id,
         title: v.theme,
         signalScore: score,
-        confidence: v.confidence,
+        confidence: reportedConfidence(v.confidence),
         horizon: v.timing ?? "30–90 days",
         description:
           v.supportingFactors?.[0]?.replace(/^[^:]+:\s*/, "") ||
@@ -130,7 +134,7 @@ export function mapOpportunitiesToRadarCards(opps: HomeOpportunity[]): RadarCard
       id: o.id,
       title,
       signalScore: score,
-      confidence: o.modelConfidence ?? o.confidence,
+      confidence: reportedConfidence(o.dataQuality?.confidence ?? o.modelConfidence),
       horizon: "Near-term desk window",
       description: o.reasons?.[0] ?? `${o.symbol}: source explanation unavailable.`,
       drivers: (o.reasons ?? o.signals ?? []).slice(0, 3),
@@ -198,7 +202,8 @@ export function OpportunityRadarBoard({
     const total = cards.length;
     const strong = cards.filter((c) => c.signalScore >= 80).length;
     const avg = total ? Math.round(cards.reduce((s, c) => s + c.signalScore, 0) / total) : 0;
-    const highest = total ? Math.max(...cards.map((c) => c.confidence)) : 0;
+    const reported = cards.map((c) => c.confidence).filter((value): value is number => value != null);
+    const highest = reported.length ? Math.max(...reported) : null;
     const horizons = cards.map((c) => c.horizon);
     const horizon =
       horizons.sort(
@@ -305,7 +310,8 @@ export function OpportunityRadarBoard({
           <p>
             Each card shows current signal context. Score changes appear only when a prior comparison is supplied.
             Trend charts are unavailable without recorded history. Drivers summarize supplied evidence;
-            repeated sources do not establish independent corroboration. Educational context only — not advice.
+            repeated sources do not establish independent corroboration. Reported confidence is a model/evidence
+            assessment on a 0–100 scale, not a forecast probability. Educational context only — not advice.
           </p>
         </div>
       )}
@@ -324,8 +330,8 @@ export function OpportunityRadarBoard({
           <strong>{stats.avg}</strong>
         </div>
         <div className="or-stat">
-          <span>Highest Confidence</span>
-          <strong>{stats.highest}%</strong>
+          <span>Highest reported confidence</span>
+          <strong>{stats.highest == null ? "Unavailable" : `${stats.highest}/100`}</strong>
         </div>
         <div className="or-stat or-stat-wide">
           <span>Time Horizon</span>
@@ -417,7 +423,7 @@ export function OpportunityRadarBoard({
                         Time Horizon <strong>{card.horizon}</strong>
                       </span>
                       <span>
-                        Confidence <strong>{card.confidence}%</strong>
+                        Reported confidence <strong>{card.confidence == null ? "Unavailable" : `${card.confidence}/100`}</strong>
                       </span>
                       {interactive && <span className="or-card-tap">Tap for related watches →</span>}
                     </footer>
