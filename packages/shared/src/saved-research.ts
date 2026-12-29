@@ -22,5 +22,5 @@ export function normalizeSavedResearch(input:unknown):SavedResearch[] {
 }
 export function researchCsv(rows:SavedResearch[]):string {
   const cell=(value:unknown)=>{const s=String(value??"");return `"${(/^[\s]*[=+\-@]/.test(s)?"'":"")+s.replaceAll('"','""')}"`;};
-  return [["symbol","market","summary","provider","observed_at","saved_at","recorded_freshness","kind","model_score","limitations","source_url"],...rows.map(r=>[r.evidence.symbol,r.evidence.market,r.evidence.summary,r.evidence.provider,r.evidence.observedAt,r.savedAt,r.evidence.freshness,r.evidence.kind,r.evidence.score,r.evidence.limitations.join("; "),r.evidence.sourceUrl])].map(row=>row.map(cell).join(",")).join("\r\n");
+  return [["symbol","market","summary","provider","observed_at","saved_at","recorded_freshness","kind","model_score","limitations","source_url","risk","invalidated_by"],...rows.map(r=>[r.evidence.symbol,r.evidence.market,r.evidence.summary,r.evidence.provider,r.evidence.observedAt,r.savedAt,r.evidence.freshness,r.evidence.kind,r.evidence.score,r.evidence.limitations.join("; "),r.evidence.sourceUrl,r.evidence.risk,r.evidence.invalidatedBy])].map(row=>row.map(cell).join(",")).join("\r\n");
 }

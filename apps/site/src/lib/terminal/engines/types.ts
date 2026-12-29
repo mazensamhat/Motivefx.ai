@@ -82,7 +82,7 @@ export interface ConsensusHistoryPoint {
 export interface ScenarioBranch {
   id: string;
   label: string;
-  probability: number;
+  probability: number | null;
   effects: string[];
   invalidators?: string[];
 }
@@ -109,6 +109,9 @@ export interface MarketGenome {
   traits: GenomeTrait[];
   relatedThemes: string[];
   relatedNodes: string[];
+  provider?: string;
+  observedAt?: string | null;
+  coverageNote?: string;
   updatedAt: string;
 }
 

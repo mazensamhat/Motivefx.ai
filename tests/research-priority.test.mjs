@@ -13,3 +13,13 @@ test('research relevance uses explicit saved matches without changing source sco
  assert.equal(researchPriority(evidence,new Set(),[mission],[],new Date('2027-01-01')).length,0);
  assert.equal(researchPriority(evidence,new Set(),[{...mission,market:'crypto'}],[],now).length,0);
 });
+
+test('holdings relevance uses exact asset identity while saved interests retain phrase matching',()=>{
+ for(const [holding,symbol,matched] of [['A','A',true],['A','NVDA',false],['NVDA','A',false],['NVDA','NVDAX',false],['NVDA','',false],['','NVDA',false],[' $nvda ','NVDA',true],['NVDA',' $nvda ',true]]) {
+  const evidence={id:'n',symbol,market:'trades',summary:'Semiconductor demand',score:41};
+  const reasons=researchPriority(evidence,new Set([holding]),[],['semiconductor'],new Date());
+  assert.equal(reasons.includes('Matches your holdings or watchlist'),matched);
+  assert.ok(reasons.includes('Matches a saved interest'));
+  assert.equal(evidence.score,41);
+ }
+});
