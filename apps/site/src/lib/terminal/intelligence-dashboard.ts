@@ -218,16 +218,31 @@ export async function buildDiscovery(userId: string | null) {
   const relevant = new Set<string>();
   for (const p of portfolioRows) for (const h of parseHoldings(p.holdingsJson)) if (h.symbol) relevant.add(String(h.symbol).toUpperCase());
   for (const w of watchlist) relevant.add(w.symbol.toUpperCase());
-  const grouped = groupSignals(rows);
-  const items = [...grouped.entries()].map(([symbol, history]) => {
+  const grouped = new Map<string, SignalRow[]>();
+  for (const row of rows) {
+    const symbol = row.symbol.trim().toUpperCase();
+    if (!symbol) continue;
+    const key = `${inferSignalMarket(row)}:${symbol}`;
+    const history = grouped.get(key) ?? [];
+    if (history.length < 12) history.push(row);
+    grouped.set(key, history);
+  }
+  let comparableSymbols = 0, unavailableSymbols = 0;
+  const items = [...grouped.values()].map((history) => {
     const latest = history[0]!;
+    const symbol = latest.symbol.trim().toUpperCase();
+    const prior = history.find(row => !!latest.engineVersion.trim() && row.engineVersion === latest.engineVersion && row.recordedAt.getTime() < latest.recordedAt.getTime());
+    const currentScore = safeSignal(latest.motiveSignal);
+    const priorScore = prior ? safeSignal(prior.motiveSignal) : null;
+    const delta = currentScore != null && priorScore != null && inferSignalMarket(latest) !== "unknown" ? Math.round((currentScore - priorScore) * 10) / 10 : null;
+    if (delta == null) unavailableSymbols++; else comparableSymbols++;
     return {
       symbol,
       market: inferSignalMarket(latest),
       motiveSignal: safeSignal(latest.motiveSignal),
       evidenceConfidence: recordedEvidenceConfidence(latest),
       stance: latest.stance,
-      delta: signalChange(history),
+      delta,
       recordedAt: latest.recordedAt.toISOString(),
       evidenceCount: latest.signalEvidenceCount || latest.evidenceCount,
       relevant: relevant.has(symbol),
@@ -236,7 +251,13 @@ export async function buildDiscovery(userId: string | null) {
   }).filter((item) => item.motiveSignal != null)
     .sort((a, b) => Number(b.relevant) - Number(a.relevant) || Math.abs((b.delta ?? 0)) - Math.abs((a.delta ?? 0)) || (b.motiveSignal ?? 0) - (a.motiveSignal ?? 0))
     .slice(0, 160);
-  return { generatedAt: new Date().toISOString(), items };
+  return {
+    generatedAt: new Date().toISOString(), items,
+    comparisonCoverage: {
+      sampledSnapshots: rows.length, sampleLimit: 900, comparableSymbols, unavailableSymbols,
+      note: "Scanner uses up to the latest 900 recorded snapshots and up to 12 per symbol/market. Movement compares the latest observation with the nearest strictly older observation from the same model version; it is not a fixed-period return. Missing comparisons remain unknown. Results are limited to 160 instruments before filters and 50 displayed matches.",
+    },
+  };
 }
 
 function torontoHour(now: Date) {
