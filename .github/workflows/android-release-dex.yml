@@ -140,7 +140,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: python3 mobile/scripts/android-release-smoke.py smoke.apk
+          script: python3 mobile/scripts/android-release-smoke.py smoke.apk emulator-5554
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

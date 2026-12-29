@@ -1,16 +1,22 @@
 """Offline smoke of the exact CI release AAB converted to a test-signed APK."""
 from pathlib import Path
 import re
+import os
+import json
 import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
 
 APP = "com.motivefx.app"
+SERIAL = None
+EXPECTED_VERSION = json.loads((Path(__file__).resolve().parents[1] / "app.json").read_text())["expo"]["android"]["versionCode"]
 
 
 def adb(*args):
-    return subprocess.check_output(["adb", *args], text=True, stderr=subprocess.STDOUT)
+    if SERIAL is None:
+        raise RuntimeError("Select a disposable CI emulator before using ADB")
+    return subprocess.check_output(["adb", "-s", SERIAL, *args], text=True, stderr=subprocess.STDOUT)
 
 
 def wait_for(label, node_class=None):
@@ -39,12 +45,19 @@ def tap(label, node_class=None):
 
 
 def run():
+    global SERIAL
+    if os.environ.get("CI") != "true" or len(sys.argv) != 3 or not re.fullmatch(r"emulator-\d+", sys.argv[2]):
+        raise RuntimeError("CI-only smoke requires APK and explicit disposable emulator serial")
+    SERIAL = sys.argv[2]
+    if adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
+        SERIAL = None
+        raise RuntimeError("Refusing to modify a non-emulator device")
     adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
     adb("shell", "svc", "wifi", "disable")
     adb("shell", "svc", "data", "disable")
     assert adb("shell", "settings", "get", "global", "airplane_mode_on").strip() == "1"
     adb("install", sys.argv[1])
-    assert re.search(r"\bversionCode=1\b", adb("shell", "dumpsys", "package", APP))
+    assert re.search(rf"\bversionCode={EXPECTED_VERSION}\b", adb("shell", "dumpsys", "package", APP))
     adb("logcat", "-c")
     adb("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1")
     wait_for("Age verification")
@@ -69,17 +82,18 @@ def run():
     print("Production-equivalent APK passed launch, age gate, persisted auth gate and native scheme handling.")
     print("Authenticated Terminal WebView and live billing were intentionally not exercised.")
 
-try:
-    run()
-except (AssertionError, subprocess.CalledProcessError, ET.ParseError):
-    evidence = Path("motivefx-smoke-evidence")
-    evidence.mkdir(exist_ok=True)
-    for filename, command in {
-        "screen.png": ("exec-out", "screencap", "-p"),
-        "window.xml": ("shell", "cat", "/sdcard/motivefx-smoke.xml"),
-        "activity.txt": ("shell", "dumpsys", "activity", "activities"),
-        "crash.txt": ("logcat", "-b", "crash", "-d"),
-    }.items():
-        with (evidence / filename).open("wb") as report:
-            subprocess.run(["adb", *command], stdout=report, stderr=subprocess.DEVNULL, check=False)
-    raise
+if __name__ == "__main__":
+    try:
+        run()
+    except (AssertionError, subprocess.CalledProcessError, ET.ParseError):
+        evidence = Path("motivefx-smoke-evidence")
+        evidence.mkdir(exist_ok=True)
+        for filename, command in {
+            "screen.png": ("exec-out", "screencap", "-p"),
+            "window.xml": ("shell", "cat", "/sdcard/motivefx-smoke.xml"),
+            "activity.txt": ("shell", "dumpsys", "activity", "activities"),
+            "crash.txt": ("logcat", "-b", "crash", "-d"),
+        }.items():
+            with (evidence / filename).open("wb") as report:
+                subprocess.run(["adb", "-s", SERIAL, *command], stdout=report, stderr=subprocess.DEVNULL, check=False)
+        raise
