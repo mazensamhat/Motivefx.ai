@@ -195,18 +195,18 @@ export function Phase2IntelPanels({
         )}
       </section>
 
-      {breaks.length > 0 && (
-        <section className="home-section phase2-card">
+        <section className="home-section phase2-card" aria-label="Consensus comparison coverage">
           <div className="home-section-header">
             <h2>
               <Zap size={18} /> Consensus Break
             </h2>
-            <span className="home-section-sub">Divergence history · where the story may be wrong</span>
+            <span className="home-section-sub">Source comparison coverage</span>
           </div>
+          {!breaks.length && <p className="phase2-muted">Verified consensus comparisons are unavailable. This is a coverage gap, not evidence that markets are quiet or that sources agree. Review the source observations in Evidence Desk.</p>}
           {breaks.map((b) => (
             <BreakCard key={b.id} item={b} />
           ))}
-          {(briefing.consensusHistory?.length ?? 0) > 0 && (
+          {breaks.length > 0 && (briefing.consensusHistory?.length ?? 0) > 0 && (
             <p className="phase2-muted" style={{ marginTop: "0.75rem" }}>
               Recent avg divergence:{" "}
               {briefing.consensusHistory!
@@ -216,7 +216,6 @@ export function Phase2IntelPanels({
             </p>
           )}
         </section>
-      )}
 
       <section className="home-section phase2-card">
         <div className="home-section-header">
