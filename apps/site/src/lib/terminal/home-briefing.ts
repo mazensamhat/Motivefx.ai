@@ -1,4 +1,4 @@
-import {researchPriority} from "../../../../../packages/shared/src/research-priority";
+import {matchesTrackedSymbol, researchPriority} from "../../../../../packages/shared/src/research-priority";
 import {evidenceFromOpportunity} from "../../../../../packages/shared/src/research-missions";
 import { portfolioSnapshot } from "./portfolio";
 import { getSharedHomeFeeds } from "./shared-home-feeds";
@@ -144,15 +144,6 @@ function opportunitySummary(o: Record<string, unknown> | undefined): string | nu
   return `${lead}. Review its sources and limitations.`;
 }
 
-function symbolMatch(tracked: Set<string>, opportunitySymbol: string): boolean {
-  const sym = opportunitySymbol.toUpperCase().replace(/^\$/, "");
-  if (tracked.has(sym)) return true;
-  for (const t of tracked) {
-    if (t.includes(sym) || sym.includes(t)) return true;
-  }
-  return false;
-}
-
 function matchedFeedSignals(
   module: string,
   symbols: string[],
@@ -161,7 +152,7 @@ function matchedFeedSignals(
   if (!symbols.length) return 0;
   const tracked = new Set(symbols.map((s) => s.toUpperCase()));
   return opportunities.filter(
-    (o) => o.module === module && symbolMatch(tracked, String(o.symbol ?? ""))
+    (o) => o.module === module && matchesTrackedSymbol(tracked, String(o.symbol ?? ""))
   ).length;
 }
 
@@ -218,7 +209,7 @@ function ledgerPulseFromContext(ctx: HomeUserContext, opportunities: Array<Recor
 }
 
 function personalizedIntelFromContext(ctx: HomeUserContext, opportunities: Array<Record<string, unknown>>) {
-  const radarHits = opportunities.filter((o) => symbolMatch(ctx.tracked, String(o.symbol ?? "")));
+  const radarHits = opportunities.filter((o) => matchesTrackedSymbol(ctx.tracked, String(o.symbol ?? "")));
 
   let coverageLine: string | null = null;
   if (ctx.tracked.size > 0) {
@@ -486,7 +477,7 @@ export async function buildHomeBriefing(opts: {
     item.rankingScore = Math.round(rankOpportunity(item, userContext?.tracked ?? new Set())*10)/10;
     const researchEvidence=evidenceFromOpportunity(item);
     item.priorityReasons=researchEvidence?researchPriority(researchEvidence,userContext?.tracked??new Set(),intelPrefs?.researchMissions??[],(intelPrefs?.themeWatchlist??[]).map(t=>t.theme)):[];
-    item.relevance = userContext?.tracked.has(String(item.symbol).toUpperCase()) ? "Matches your holdings or watchlist" : "Market context; no saved-symbol match";
+    item.relevance = userContext && matchesTrackedSymbol(userContext.tracked,String(item.symbol)) ? "Matches your holdings or watchlist" : "Market context; no saved-symbol match";
     item.conflictingEvidence = quality.kind === "derived" ? ["This is a proxy; direct transaction evidence is unavailable."] : ["One source is available; independent corroboration is not established."];
     item.invalidatedBy = item.module === "betting" ? "A newer line, event start, or a missing consensus feed." : item.module === "predictions" ? "Market expiry, resolution, or a material price update." : "A stale observation or a newer conflicting source update.";
   }
