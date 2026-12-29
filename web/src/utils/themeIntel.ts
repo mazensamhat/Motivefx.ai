@@ -499,7 +499,7 @@ export function buildRadarCardDetail(
     affectedAssets: card.affectedAssets,
     drivers: card.drivers,
     description: card.description,
-    deltaVsPrior: card.delta,
+    deltaVsPrior: card.delta ?? undefined,
     opportunities,
   });
 }
