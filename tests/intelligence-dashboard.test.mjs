@@ -174,7 +174,7 @@ test("discovery marks user-relevant signals first while preserving market identi
     signal("TSLA", 99, "2026-10-05T12:00:00Z", { evidenceJson: JSON.stringify([{ market: "stocks" }]) }),
     signal("BTC", 80, "2026-10-05T12:00:00Z", { evidenceJson: JSON.stringify([{ id: "opp-crypto-btc" }]) }),
     signal("NVDA", 70, "2026-10-05T12:00:00Z", { evidenceJson: JSON.stringify([{ market: "stocks" }]) }),
-    signal("BTC", 60, "2026-10-04T12:00:00Z"),
+    signal("BTC", 60, "2026-10-04T12:00:00Z", { evidenceJson: JSON.stringify([{ id: "opp-crypto-btc" }]) }),
   ];
 
   const discovery = await buildDiscovery("user-1");
