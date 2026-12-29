@@ -396,6 +396,7 @@ export function buildThemeIntelDetail(input: {
   opportunities?: HomeOpportunity[];
 }): SignalDetailPayload {
   const cautious = isCautiousTheme(input.status, input.band, input.direction);
+  const confidence = typeof input.confidence === "number" && Number.isFinite(input.confidence) && input.confidence >= 0 && input.confidence <= 100 ? input.confidence : null;
   const watches = pickRelatedWatches(input.opportunities ?? [], {
     relatedSymbols: input.relatedSymbols,
     beneficiaries: input.beneficiaries,
@@ -415,7 +416,7 @@ export function buildThemeIntelDetail(input: {
   if (input.status) lines.push(`Status: ${input.status}`);
   if (input.direction) lines.push(`Direction: ${input.direction}`);
   if (input.probability != null) lines.push(`Theme attention score: ${input.probability}%`);
-  if (input.confidence != null) lines.push(`Model confidence: ${input.confidence}%`);
+  lines.push(confidence == null ? "Reported confidence: unavailable." : `Reported confidence: ${confidence}/100 — model/evidence assessment, not a forecast probability.`);
   if (input.timing) lines.push(`Timing: ${input.timing}`);
   if (input.deltaVsPrior != null) {
     lines.push(`Δ vs prior: ${input.deltaVsPrior > 0 ? "+" : ""}${input.deltaVsPrior}`);
@@ -443,7 +444,6 @@ export function buildThemeIntelDetail(input: {
     title: input.theme,
     category: "Opportunity Radar",
     definition: plain,
-    confidence: input.confidence ?? input.probability,
     contextLines: lines,
     nextSteps: [
       "Read the related watches below — each opens a full scorecard.",
@@ -493,7 +493,7 @@ export function buildRadarCardDetail(
     status: card.status,
     band: card.band,
     probability: card.signalScore,
-    confidence: card.confidence,
+    confidence: card.confidence ?? undefined,
     timing: card.horizon,
     beneficiaries: card.beneficiaries,
     affectedAssets: card.affectedAssets,

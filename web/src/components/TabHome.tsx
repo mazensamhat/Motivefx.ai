@@ -218,7 +218,7 @@ export function TabHome({ onNavigate, onOpenGlossary }: Props) {
                       id: row.id,
                       title: row.label,
                       signalScore: b.motivfxScore,
-                      confidence: b.motivfxScore,
+                      confidence: null,
                       horizon: "Near term",
                       description: `${row.label} · ${row.status}`,
                       drivers: [],
