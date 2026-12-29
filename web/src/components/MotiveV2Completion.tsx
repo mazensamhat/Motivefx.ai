@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, BriefcaseBusiness, Filter, MoonStar, Radar, RefreshCw, Search } from "lucide-react";
 import { apiGet } from "../lib/api";
 import { useAuth } from "../hooks/useAuth";
@@ -17,18 +17,26 @@ function marketLabel(module:string){ return module==="trades"||module==="stocks"
 export function SinceYouWereAway(){
   const {isAuthenticated}=useAuth();
   const [data,setData]=useState<SinceData|null>(null);
+  const [failed,setFailed]=useState(false),[loading,setLoading]=useState(true),[attempt,setAttempt]=useState(0);
+  const previousRef=useRef<string|null>(null);
   useEffect(()=>{
-    if(!isAuthenticated)return;
-    let previous:string;
-    try{previous=localStorage.getItem("motivefx_last_home_seen_v2")||new Date(Date.now()-86400000).toISOString();}catch{previous=new Date(Date.now()-86400000).toISOString();}
+    if(!isAuthenticated){previousRef.current=null;setData(null);setFailed(false);return;}
+    if(previousRef.current==null){
+      try{previousRef.current=localStorage.getItem("motivefx_last_home_seen_v2")||new Date(Date.now()-86400000).toISOString();}catch{previousRef.current=new Date(Date.now()-86400000).toISOString();}
+    }
+    const previous=previousRef.current;
+    setLoading(true);setFailed(false);
     let cancelled=false;
     apiGet<SinceData>("/intel/since-away?since="+encodeURIComponent(previous)).then((result)=>{
       if(cancelled)return;
       setData(result);
       try{localStorage.setItem("motivefx_last_home_seen_v2",result.generatedAt||new Date().toISOString());}catch{}
-    }).catch(()=>{});
+    }).catch(()=>{if(!cancelled)setFailed(true);}).finally(()=>{if(!cancelled)setLoading(false);});
     return()=>{cancelled=true};
-  },[isAuthenticated]);
+  },[isAuthenticated,attempt]);
+  if(!isAuthenticated)return null;
+  if(failed)return <section className="v2-section v2-returning" id="v2-since-away"><span className="v2-eyebrow">SINCE YOU WERE AWAY</span><h2>What changed</h2><p className="v2-warmup" role="alert">Your returning brief could not be loaded. This is not a no-change result. Your last-visit window has been kept. <button type="button" className="btn btn-sm" disabled={loading} onClick={()=>{setLoading(true);setAttempt(value=>value+1);}}>Retry brief</button></p></section>;
+  if(loading)return <section className="v2-section v2-returning" id="v2-since-away" aria-busy="true"><span className="v2-eyebrow">SINCE YOU WERE AWAY</span><p role="status">Loading recorded changes since your last visit…</p></section>;
   if(!data||(data.changes.length===0&&data.alerts.length===0&&!data.comparisonCoverage))return null;
   return <section className="v2-section v2-returning" id="v2-since-away">
     <header className="v2-section-head"><div><span className="v2-eyebrow">SINCE YOU WERE AWAY</span><h2>What changed</h2></div><button type="button" onClick={()=>ask("Summarize what changed since my last visit and focus on anything relevant to my holdings.")}>Ask Motive <ArrowRight size={14}/></button></header>
