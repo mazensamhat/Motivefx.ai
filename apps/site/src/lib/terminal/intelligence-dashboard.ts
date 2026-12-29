@@ -57,7 +57,9 @@ export function inferSignalMarket(row: Pick<SignalRow, "symbol" | "evidenceJson"
 function groupSignals(rows: SignalRow[]) {
   const grouped = new Map<string, SignalRow[]>();
   for (const row of rows) {
-    const key = row.symbol.toUpperCase();
+    const symbol = row.symbol.trim().toUpperCase();
+    if (!symbol) continue;
+    const key = `${inferSignalMarket(row)}:${symbol}`;
     const list = grouped.get(key) ?? [];
     if (list.length < 12) list.push(row);
     grouped.set(key, list);
@@ -66,9 +68,18 @@ function groupSignals(rows: SignalRow[]) {
 }
 
 function signalChange(rows: SignalRow[]) {
-  const current = rows[0]?.motiveSignal;
-  const previous = rows[1]?.motiveSignal;
+  const latest = rows[0];
+  if (!latest || !latest.engineVersion.trim() || inferSignalMarket(latest) === "unknown") return null;
+  const prior = rows.find(row => row.engineVersion === latest.engineVersion && row.recordedAt.getTime() < latest.recordedAt.getTime());
+  const current = safeSignal(latest.motiveSignal);
+  const previous = safeSignal(prior?.motiveSignal ?? null);
   return current != null && previous != null ? Math.round((current - previous) * 10) / 10 : null;
+}
+
+function holdingMarket(module: string): MarketKey {
+  if (module === "trades" || module === "stocks") return "stocks";
+  if (module === "penny" || module === "crypto") return module;
+  return "unknown";
 }
 
 function safeSignal(value: number | null) {
@@ -124,7 +135,8 @@ export async function buildPortfolioIntelligence(userId: string) {
     : [];
   const grouped = groupSignals(signalRows);
   const enrichedAssets = assets.map((asset) => {
-    const rows = grouped.get(asset.symbol) ?? [];
+    const market = holdingMarket(asset.module);
+    const rows = market === "unknown" ? [] : grouped.get(`${market}:${asset.symbol}`) ?? [];
     const latest = rows[0];
     return {
       ...asset,
@@ -197,6 +209,13 @@ export async function buildPortfolioIntelligence(userId: string) {
     predictions: openPredictions.slice(0, 12),
     commonDrivers: [...driverCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([driver, count]) => ({ driver, count })),
     attention,
+    comparisonCoverage: {
+      sampledSnapshots: signalRows.length,
+      sampleLimit: Math.min(1200, Math.max(120, symbols.length * 12)),
+      comparableHoldings: enrichedAssets.filter(asset => asset.signalChange != null).length,
+      unavailableHoldings: enrichedAssets.filter(asset => asset.signalChange == null).length,
+      note: "Holding signals match the saved market and symbol. Movement compares the nearest strictly older observation from the same model version, not a fixed-period return. The sample is bounded to 120–1,200 snapshots across requested symbols and 12 per symbol/market; missing signals or comparisons remain unknown.",
+    },
     dataNote: "Portfolio Intelligence summarizes recorded holdings and Motive evidence. It does not value the portfolio or recommend transactions when verified live prices are unavailable.",
   };
 }

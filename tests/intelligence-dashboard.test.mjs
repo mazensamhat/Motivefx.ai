@@ -117,10 +117,11 @@ test("portfolio intelligence enriches holdings without counting simulated or set
   testState.signalRows = [
     signal("BTC", 91.26, "2026-10-05T12:00:00Z", {
       confidence: 88.88,
+      evidenceJson: JSON.stringify([{ market: "crypto" }]),
       signalEvidenceJson: JSON.stringify([{ provider: "CoinGecko", group: "market_momentum" }]),
     }),
     signal("NVDA", 67, "2026-10-05T12:00:00Z"),
-    signal("BTC", 75, "2026-10-04T12:00:00Z"),
+    signal("BTC", 75, "2026-10-04T12:00:00Z", { evidenceJson: JSON.stringify([{ market: "crypto" }]) }),
   ];
   testState.dnaRows = [
     { asset: "BTC", primaryDriversJson: JSON.stringify(["Liquidity", { label: "Macro" }]), recordedAt: new Date() },
