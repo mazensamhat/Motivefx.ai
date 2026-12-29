@@ -15,27 +15,34 @@ function ask(prompt:string){window.dispatchEvent(new CustomEvent("motivefx:ask-o
 function marketLabel(module:string){ return module==="trades"||module==="stocks"?"Stocks":module==="penny"?"Pink Sheets":module==="crypto"?"Crypto":module==="betting"||module==="sports"?"Sports":module==="predictions"?"Predictions":module; }
 
 export function SinceYouWereAway(){
-  const {isAuthenticated}=useAuth();
-  const [data,setData]=useState<SinceData|null>(null);
-  const [failed,setFailed]=useState(false),[loading,setLoading]=useState(true),[attempt,setAttempt]=useState(0);
-  const previousRef=useRef<string|null>(null);
+  const {isAuthenticated,user}=useAuth();
+  const owner=isAuthenticated?user?.userId??null:null;
+  const currentOwner=useRef(owner);currentOwner.current=owner;
+  const [saved,setSaved]=useState<{owner:string;data:SinceData}|null>(null);
+  const [failedOwner,setFailedOwner]=useState<string|null>(null),[loadingOwner,setLoadingOwner]=useState<string|null>(null),[attempt,setAttempt]=useState(0);
+  const data=saved?.owner===owner?saved.data:null,failed=!!owner&&failedOwner===owner;
+  const loading=!!owner&&(loadingOwner===owner||(!data&&!failed));
+  const previousRef=useRef<{owner:string;since:string}|null>(null);
   useEffect(()=>{
-    if(!isAuthenticated){previousRef.current=null;setData(null);setFailed(false);return;}
-    if(previousRef.current==null){
-      try{previousRef.current=localStorage.getItem("motivefx_last_home_seen_v2")||new Date(Date.now()-86400000).toISOString();}catch{previousRef.current=new Date(Date.now()-86400000).toISOString();}
+    if(!owner){previousRef.current=null;setSaved(null);setFailedOwner(null);return;}
+    const key="motivefx_last_home_seen_v2:"+encodeURIComponent(owner);
+    if(previousRef.current?.owner!==owner){
+      let since:string;
+      try{since=localStorage.getItem(key)||localStorage.getItem("motivefx_last_home_seen_v2")||new Date(Date.now()-86400000).toISOString();}catch{since=new Date(Date.now()-86400000).toISOString();}
+      previousRef.current={owner,since};
     }
-    const previous=previousRef.current;
-    setLoading(true);setFailed(false);
+    const previous=previousRef.current.since;
+    setLoadingOwner(owner);setFailedOwner(null);
     let cancelled=false;
     apiGet<SinceData>("/intel/since-away?since="+encodeURIComponent(previous)).then((result)=>{
-      if(cancelled)return;
-      setData(result);
-      try{localStorage.setItem("motivefx_last_home_seen_v2",result.generatedAt||new Date().toISOString());}catch{}
-    }).catch(()=>{if(!cancelled)setFailed(true);}).finally(()=>{if(!cancelled)setLoading(false);});
+      if(cancelled||currentOwner.current!==owner)return;
+      setSaved({owner,data:result});
+      try{localStorage.setItem(key,result.generatedAt||new Date().toISOString());}catch{}
+    }).catch(()=>{if(!cancelled&&currentOwner.current===owner)setFailedOwner(owner);}).finally(()=>{if(!cancelled&&currentOwner.current===owner)setLoadingOwner(null);});
     return()=>{cancelled=true};
-  },[isAuthenticated,attempt]);
-  if(!isAuthenticated)return null;
-  if(failed)return <section className="v2-section v2-returning" id="v2-since-away"><span className="v2-eyebrow">SINCE YOU WERE AWAY</span><h2>What changed</h2><p className="v2-warmup" role="alert">Your returning brief could not be loaded. This is not a no-change result. Your last-visit window has been kept. <button type="button" className="btn btn-sm" disabled={loading} onClick={()=>{setLoading(true);setAttempt(value=>value+1);}}>Retry brief</button></p></section>;
+  },[owner,attempt]);
+  if(!owner)return null;
+  if(failed)return <section className="v2-section v2-returning" id="v2-since-away"><span className="v2-eyebrow">SINCE YOU WERE AWAY</span><h2>What changed</h2><p className="v2-warmup" role="alert">Your returning brief could not be loaded. This is not a no-change result. Your last-visit window has been kept. <button type="button" className="btn btn-sm" disabled={loading} onClick={()=>{setLoadingOwner(owner);setAttempt(value=>value+1);}}>Retry brief</button></p></section>;
   if(loading)return <section className="v2-section v2-returning" id="v2-since-away" aria-busy="true"><span className="v2-eyebrow">SINCE YOU WERE AWAY</span><p role="status">Loading recorded changes since your last visit…</p></section>;
   if(!data||(data.changes.length===0&&data.alerts.length===0&&!data.comparisonCoverage))return null;
   return <section className="v2-section v2-returning" id="v2-since-away">
