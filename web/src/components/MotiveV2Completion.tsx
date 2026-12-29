@@ -47,12 +47,25 @@ export function SinceYouWereAway(){
 }
 
 export function PortfolioIntelligence(){
-  const [data,setData]=useState<PortfolioData|null>(null),[error,setError]=useState<string|null>(null),[loading,setLoading]=useState(true);
-  const load=useCallback(async()=>{setLoading(true);setError(null);try{setData(await apiGet<PortfolioData>("/intel/portfolio-intelligence"));}catch(e){setError(e instanceof Error?e.message:"Portfolio Intelligence unavailable.");}finally{setLoading(false);}},[]);
-  useEffect(()=>{void load();const refresh=()=>void load();window.addEventListener("motivefx:portfolio-changed",refresh);return()=>window.removeEventListener("motivefx:portfolio-changed",refresh);},[load]);
+  const {user,isAuthenticated}=useAuth();
+  const owner=isAuthenticated?user?.userId??null:null;
+  const [saved,setSaved]=useState<{owner:string;data:PortfolioData}|null>(null),[error,setError]=useState(false),[loading,setLoading]=useState(true);
+  const data=saved?.owner===owner?saved.data:null;
+  const requestVersion=useRef(0),mounted=useRef(false);
+  const load=useCallback(async()=>{
+    if(!owner)return;
+    const ticket=++requestVersion.current;setLoading(true);setError(false);
+    try{const result=await apiGet<PortfolioData>("/intel/portfolio-intelligence");if(mounted.current&&ticket===requestVersion.current)setSaved({owner,data:result});}
+    catch{if(mounted.current&&ticket===requestVersion.current)setError(true);}
+    finally{if(mounted.current&&ticket===requestVersion.current)setLoading(false);}
+  },[owner]);
+  useEffect(()=>{mounted.current=true;setSaved(null);setError(false);if(owner)void load();else setLoading(false);const refresh=()=>void load();window.addEventListener("motivefx:portfolio-changed",refresh);return()=>{mounted.current=false;requestVersion.current++;window.removeEventListener("motivefx:portfolio-changed",refresh);};},[load,owner]);
+  if(!owner)return null;
   return <section className="v2-section v2-completion-section" id="v2-portfolio-intelligence">
     <header className="v2-section-head"><div><span className="v2-eyebrow">WHOLE BOOK</span><h2><BriefcaseBusiness size={18}/> Portfolio Intelligence</h2></div><div className="v2-head-actions"><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Refresh</button><button type="button" onClick={()=>ask("Review my entire portfolio across every market. Show concentration, common drivers, changing signals, and the biggest risks without treating Motive Signal as a probability.")}>Ask Motive</button></div></header>
-    {error?<p className="v2-warmup" role="alert">{error}</p>:!data?<p className="loading">Building whole-book intelligence…</p>:<>
+    {error&&<p className="v2-warmup" role="alert">{data?"Refresh failed. Showing the last successful view; it may be out of date.":"Portfolio Intelligence could not be loaded. This is not an empty-portfolio result."} <button type="button" className="btn btn-sm" onClick={()=>void load()} disabled={loading}>Retry portfolio</button></p>}
+    {data&&<p className="v2-completion-note">Last successful snapshot: <time dateTime={data.generatedAt}>{new Date(data.generatedAt).toLocaleString()}</time>{loading?" · Refreshing…":""}</p>}
+    {!data?(error?null:<p className="loading" role="status">Building whole-book intelligence…</p>):<>
       <div className="v2-trust-kpis"><div><span>Total tracked</span><strong>{data.totalTracked??0}</strong></div><div><span>Asset holdings</span><strong>{data.holdingsCount??0}</strong></div><div><span>Sports tracked</span><strong>{data.openBetCount??0}</strong></div><div><span>Predictions tracked</span><strong>{data.openPredictionCount??0}</strong></div></div>
       <p className="v2-completion-note">{data.dataNote??"Account intelligence is still loading."}</p>
       {data.comparisonCoverage&&<><p className="v2-completion-note">Movement comparisons available for {data.comparisonCoverage.comparableHoldings} holdings · {data.comparisonCoverage.unavailableHoldings} without a compatible prior record.</p><p className="v2-completion-note">{data.comparisonCoverage.note}</p></>}
