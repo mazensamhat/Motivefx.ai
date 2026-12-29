@@ -9,7 +9,7 @@ type DiscoverItem = {symbol:string;market:string;motiveSignal:number|null;eviden
 type DiscoverData={generatedAt:string;items:DiscoverItem[]};
 type CloseRow={symbol:string;market:string;currentSignal:number|null;startSignal:number|null;delta:number|null;evidenceConfidence:number|null;stance:string|null;relevant:boolean;latestAt:string;evidence:string[]};
 type CloseData={generatedAt:string;mode:"MARKET_CLOSE"|"SESSION_RECAP";strengthened:CloseRow[];weakened:CloseRow[];carry:CloseRow[];summary:string;disclaimer:string};
-type SinceData={since:string;generatedAt:string;changes:Array<{symbol:string;market:string;currentSignal:number|null;delta:number|null;stance:string|null;recordedAt:string}>;alerts:Array<{id:string;module:string|null;symbol:string|null;title:string;body:string|null;confidence:number|null;createdAt:string}>;summary:string};
+type SinceData={since:string;generatedAt:string;changes:Array<{symbol:string;market:string;currentSignal:number|null;delta:number|null;changeKind?:"score_change"|"model_view_change";stance:string|null;recordedAt:string}>;comparisonCoverage?:{sampledSnapshots:number;sampleLimit:number;comparableSymbols:number;unavailableSymbols:number;unchangedSymbols:number;note:string};alerts:Array<{id:string;module:string|null;symbol:string|null;title:string;body:string|null;confidence:number|null;createdAt:string}>;summary:string};
 
 function ask(prompt:string){window.dispatchEvent(new CustomEvent("motivefx:ask-open",{detail:{prompt}}));}
 function marketLabel(module:string){ return module==="trades"||module==="stocks"?"Stocks":module==="penny"?"Pink Sheets":module==="crypto"?"Crypto":module==="betting"||module==="sports"?"Sports":module==="predictions"?"Predictions":module; }
@@ -29,11 +29,12 @@ export function SinceYouWereAway(){
     }).catch(()=>{});
     return()=>{cancelled=true};
   },[isAuthenticated]);
-  if(!data||(data.changes.length===0&&data.alerts.length===0))return null;
+  if(!data||(data.changes.length===0&&data.alerts.length===0&&!data.comparisonCoverage))return null;
   return <section className="v2-section v2-returning" id="v2-since-away">
     <header className="v2-section-head"><div><span className="v2-eyebrow">SINCE YOU WERE AWAY</span><h2>What changed</h2></div><button type="button" onClick={()=>ask("Summarize what changed since my last visit and focus on anything relevant to my holdings.")}>Ask Motive <ArrowRight size={14}/></button></header>
     <p className="v2-completion-note">{data.summary}</p>
-    <div className="v2-change-grid">{data.changes.slice(0,6).map((row)=><article key={row.symbol+row.market} className="v2-mini-card"><div><strong>{row.symbol}</strong><span>{marketLabel(row.market)}</span></div><p>Motive Signal <b>{row.currentSignal==null?"—":Math.round(row.currentSignal)}</b>{row.delta!=null?" · "+(row.delta>=0?"+":"")+row.delta+" pts":""}</p><small>{row.stance?"Model view: "+row.stance.replace(/_/g," "):"Recorded signal update"}</small></article>)}</div>
+    {data.comparisonCoverage&&<><p className="v2-completion-note">Comparisons available for {data.comparisonCoverage.comparableSymbols} market instruments · {data.comparisonCoverage.unchangedSymbols} unchanged · {data.comparisonCoverage.unavailableSymbols} without a compatible prior record.</p><p className="v2-completion-note">{data.comparisonCoverage.note}</p></>}
+    <div className="v2-change-grid">{data.changes.slice(0,6).map((row)=><article key={`${row.market}:${row.symbol}`} className="v2-mini-card"><div><strong>{row.symbol}</strong><span>{marketLabel(row.market)}</span></div><p>Motive Signal <b>{row.currentSignal==null?"—":row.currentSignal}</b>{row.delta!=null?" · "+(row.delta>=0?"+":"")+row.delta+" pts":""}</p><small>{row.stance?(row.changeKind==="model_view_change"?"Model view changed: ":"Model view: ")+row.stance.replace(/_/g," "):"Recorded signal update"}</small></article>)}</div>
   </section>;
 }
 

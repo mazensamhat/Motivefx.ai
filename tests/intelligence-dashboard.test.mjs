@@ -196,7 +196,7 @@ test("since-away requests a bounded replay window and serializes returned alerts
   Date.now = () => new Date("2026-10-05T12:00:00Z").getTime();
   testState.signalRows = [
     signal("BTC", 62, "2026-10-05T11:00:00Z", { evidenceJson: JSON.stringify([{ id: "opp-crypto-btc" }]) }),
-    signal("BTC", 50, "2026-10-04T11:00:00Z"),
+    signal("BTC", 50, "2026-10-04T11:00:00Z", { evidenceJson: JSON.stringify([{ id: "opp-crypto-btc" }]) }),
   ];
   testState.alerts = [
     {
