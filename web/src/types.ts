@@ -243,7 +243,7 @@ export interface ConsensusBreak {
 export interface FutureScenarioBranch {
   id: string;
   label: string;
-  probability: number;
+  probability: number | null;
   effects: string[];
   invalidators?: string[];
 }

@@ -38,25 +38,23 @@ export function Phase2IntelPanels({
   const [simBusy, setSimBusy] = useState(false);
   const [seed, setSeed] = useState(scenarios?.seedEvent ?? "");
   const [horizon, setHorizon] = useState(scenarios?.horizon ?? "30–90 days");
-  const [aggressiveness, setAggressiveness] = useState<"conservative" | "base" | "aggressive">("base");
+  const [simError, setSimError] = useState<string | null>(null);
   const [prefsBusy, setPrefsBusy] = useState(false);
 
   async function runSimulator() {
     if (!graph) return;
     setSimBusy(true);
+    setSimError(null);
     try {
       const res = await apiPost<{ simulation: FutureScenarios }>("/intel/simulate", {
         seedEvent: seed || (themes[0] ? `What if “${themes[0].theme}” accelerates?` : scenarios?.seedEvent),
         horizon,
         nodeId: activeNode,
         symbols: briefing.opportunities.slice(0, 3).map((o) => o.symbol),
-        baseProbability: themes[0]?.probability,
-        pathCount: 81,
-        aggressiveness,
       });
       setSim(res.simulation);
     } catch {
-      setSim(scenarios ?? null);
+      setSimError("Scenario planner could not refresh. Previous hypotheses are still shown.");
     } finally {
       setSimBusy(false);
     }
@@ -217,12 +215,12 @@ export function Phase2IntelPanels({
           )}
         </section>
 
-      <section className="home-section phase2-card">
+      <section className="home-section phase2-card" aria-label="Scenario planner">
         <div className="home-section-header">
           <h2>
-            <GitBranch size={18} /> Future Simulator
+            <GitBranch size={18} /> Scenario planner
           </h2>
-          <span className="home-section-sub">Seed · horizon · ensemble paths</span>
+          <span className="home-section-sub">Seed · horizon · unweighted hypotheses</span>
         </div>
         <label className="phase2-field">
           <span>Seed event</span>
@@ -243,17 +241,6 @@ export function Phase2IntelPanels({
               ))}
             </select>
           </label>
-          <label className="phase2-field">
-            <span>Stance</span>
-            <select
-              value={aggressiveness}
-              onChange={(e) => setAggressiveness(e.target.value as typeof aggressiveness)}
-            >
-              <option value="conservative">Conservative</option>
-              <option value="base">Base</option>
-              <option value="aggressive">Aggressive</option>
-            </select>
-          </label>
         </div>
         <button
           type="button"
@@ -261,24 +248,24 @@ export function Phase2IntelPanels({
           disabled={simBusy}
           onClick={() => void runSimulator()}
         >
-          <Sparkles size={14} /> {simBusy ? "Simulating…" : "Run branches"}
+          <Sparkles size={14} /> {simBusy ? "Building…" : "Build hypotheses"}
         </button>
+        {simError && <p className="phase2-muted" role="alert">{simError}</p>}
         <p className="phase2-seed">{sim?.seedEvent ?? scenarios?.seedEvent}</p>
-        {(sim ?? scenarios)?.ensembleNote && (
-          <p className="phase2-muted">{(sim ?? scenarios)?.ensembleNote}</p>
-        )}
+        <p className="phase2-muted">Unweighted planning templates. Likelihoods and simulated path counts are unavailable.</p>
         <div className="phase2-branches">
           {(sim ?? scenarios)?.branches.map((br) => (
             <article key={br.id} className="phase2-branch">
               <div className="phase2-branch-top">
                 <strong>{br.label}</strong>
-                <span>{br.probability}%</span>
+                <span>Unweighted hypothesis</span>
               </div>
               <ul>
                 {br.effects.slice(0, 3).map((e) => (
                   <li key={e}>{e}</li>
                 ))}
               </ul>
+              {!!br.invalidators?.length && <><h4>What would challenge this hypothesis</h4><ul>{br.invalidators.map(item=><li key={item}>{item}</li>)}</ul></>}
             </article>
           ))}
         </div>
