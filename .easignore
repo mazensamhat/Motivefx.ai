@@ -70,5 +70,6 @@ app.json
 **/*.keystore
 **/*.mobileprovision
 **/credentials.json
+**/google-services*.json
 # This tracked Expo configuration is required despite the legacy app.json ignore.
 !/mobile/app.json

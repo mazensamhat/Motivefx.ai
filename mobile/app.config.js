@@ -1,3 +1,4 @@
+const withAndroidFirebaseConfig = require('./plugins/withAndroidFirebaseConfig');
 const { withAppBuildGradle, withGradleProperties, withProjectBuildGradle } = require('expo/config-plugins');
 
 const agpVersion = '8.13.2';
@@ -59,10 +60,10 @@ android.buildTypes.release {
 
 // Keep Android release settings in Expo config so a clean EAS prebuild applies them.
 // Push native capabilities remain available only in explicitly enabled builds.
-module.exports = ({ config }) => withAndroidReleaseOptimization({
+module.exports = ({ config }) => withAndroidReleaseOptimization(withAndroidFirebaseConfig({
   ...config,
   plugins: [
     ...(config.plugins ?? []),
     './plugins/withReaderEntitlements',
   ],
-});
+}));
