@@ -57,4 +57,5 @@ docs/play-support-ticket/*.aab
 .tmp-recording-frames/
 test-results/
 app.json
+**/google-services*.json
 
