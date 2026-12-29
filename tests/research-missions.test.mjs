@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {loadSiteModule} from './load-site-module.mjs';
 const shared=await loadSiteModule('../packages/shared/src/research-missions.ts');
 const now=new Date('2026-12-15T15:00:00Z');
-const mission=()=>shared.createResearchMission({question:'What changes the Bitcoin evidence?',terms:['BTC'],market:'crypto',days:14},'mission-test',now);
+const mission=(at=now)=>shared.createResearchMission({question:'What changes the Bitcoin evidence?',terms:['BTC'],market:'crypto',days:14},'mission-test',at);
 const opportunity=(patch={})=>({id:'btc-observation',symbol:'BTC',module:'crypto',confidence:62,reasons:['BTC participation increased 12 percent'],riskLevel:'medium',dataQuality:{provider:'CoinGecko',freshness:'fresh',observedAt:now.toISOString(),kind:'derived'},...patch});
 const plain=x=>JSON.parse(JSON.stringify(x));
 test('research records fresh evidence once and ignores routine numeric fluctuations',()=>{
@@ -53,8 +53,8 @@ test('history pruning cannot reset the daily evidence budget',()=>{
  const again=shared.evaluateResearchMissions(first.missions,large.map(o=>({...o,riskLevel:'high'})),now);
  assert.equal(again.updates,0);
 });
-async function storage({conflict=false,fail=false}={}){
-  let value=JSON.stringify({theme:'keep',researchMissions:[mission()]});const writes=[];
+async function storage({conflict=false,fail=false,at=new Date()}={}){
+  let value=JSON.stringify({theme:'keep',researchMissions:[mission(at)]});const writes=[];
   const db={findUnique:async({where})=>{assert.equal(where.userId,'owner');if(fail)throw Error('private storage failure');return {prefsJson:value};},updateMany:async input=>{writes.push(input);if(conflict)return {count:0};value=input.data.prefsJson;return {count:1};}};
   const service=await loadSiteModule('../apps/site/src/lib/terminal/research-missions.ts',{'node:crypto':{randomUUID:()=> 'new-mission'},'@motivefx/database':{prisma:{userIntelPref:db}},'../../../../../packages/shared/src/research-missions':shared});
   return {service,writes,get value(){return JSON.parse(value);}};
@@ -65,6 +65,13 @@ test('account mutations preserve unrelated preferences, refuse active removal an
   assert.equal(f.value.theme,'keep');assert.equal(f.value.researchMissions[0].status,'paused');assert.equal(f.writes[0].where.userId,'owner');assert.ok(f.writes[0].where.prefsJson);
   const c=await storage({conflict:true});await assert.rejects(c.service.changeResearchMission('owner',{action:'complete',id:'mission-test'}),c.service.MissionConflict);
   const broken=await storage({fail:true});await assert.rejects(broken.service.changeResearchMission('owner',{action:'complete',id:'mission-test'}));assert.equal(broken.writes.length,0);
+});
+
+test('expired missions remain removable without changing other preferences',async()=>{
+  const f=await storage({at:new Date(0)});
+  await f.service.changeResearchMission('owner',{action:'remove',id:'mission-test'});
+  assert.equal(f.value.theme,'keep');assert.equal(f.value.researchMissions.length,0);
+  assert.equal(f.writes.length,1);
 });
 test('route rejects anonymous callers and uses the session owner, with safe storage failures',async()=>{
   const f=await storage();let session=null;const owners=[];

@@ -1,82 +1,44 @@
 import type { MarketGenome, GenomeTrait } from "./types";
-import { neighborsOf, buildSignalGraph } from "./signal-graph";
+import { matchesTrackedSymbol } from "../../../../../../packages/shared/src/research-priority";
 
 type FeedOpp = {
-  id?: string;
-  module?: string;
-  symbol?: string;
-  title?: string;
-  confidence?: number;
-  signals?: string[];
-  reasons?: string[];
-  riskLevel?: string;
-  expectedMove?: string;
-  stance?: string;
+  id?: string; module?: string; symbol?: string; title?: string;
+  confidence?: number; signals?: string[]; reasons?: string[];
+  riskLevel?: string; expectedMove?: string; stance?: string;
+  dataQuality?: {provider?: string; observedAt?: string | null; kind?: string};
 };
+const text = (value: unknown, limit = 200) => typeof value === "string" ? value.trim().slice(0, limit) : "";
 
-const MODULE_THEMES: Record<string, string[]> = {
-  trades: ["Options flow", "Equity volatility", "Institutional activity"],
-  penny: ["Microcap liquidity", "Volume spikes", "Catalyst windows"],
-  crypto: ["On-chain transfers", "Exchange flows", "24/7 narrative"],
-  betting: ["Line movement", "Public vs sharp", "Odds context"],
-  predictions: ["Event pricing", "Implied probability", "Category rotation"],
-};
-
-/**
- * Market Genome — compact trait map for a symbol/theme used by Opportunity Radar.
- */
+/** Summarize supplied observation fields; never substitute neutral priors. */
 export function buildMarketGenome(opp: FeedOpp): MarketGenome {
-  const module = String(opp.module ?? "trades");
-  const symbol = String(opp.symbol ?? "?");
-  const conf = Number(opp.confidence ?? 60);
-
+  const module = text(opp.module, 30) || "unknown";
+  const symbol = (typeof opp.symbol === "string" ? opp.symbol.trim() : "") || "Not provided";
+  const provider = text(opp.dataQuality?.provider) || "Source not provided";
+  const at = opp.dataQuality?.observedAt;
+  const observedAt = typeof at === "string" && Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : null;
+  const strength = typeof opp.confidence === "number" && Number.isFinite(opp.confidence) && opp.confidence >= 0 && opp.confidence <= 100 ? opp.confidence : "Unavailable";
+  const risk = ["low", "medium", "high", "extreme"].includes(String(opp.riskLevel)) ? String(opp.riskLevel) : "Unavailable";
   const traits: GenomeTrait[] = [
-    { key: "signal_strength", value: conf, source: "desk" },
-    { key: "stance", value: String(opp.stance ?? opp.title ?? "hold"), source: "advisor" },
-    { key: "risk", value: String(opp.riskLevel ?? "medium"), source: "desk" },
-    { key: "scenario", value: String(opp.expectedMove ?? "n/a"), source: "model*" },
+    {key:"signal_strength",value:strength,source:"Provided desk score"},
+    {key:"stance",value:text(opp.stance) || "Unavailable",source:"Provided desk view"},
+    {key:"risk",value:risk,source:"Provided risk label"},
+    {key:"reported_context",value:text(opp.expectedMove,300) || "Unavailable",source:"Provided desk context"},
   ];
-
-  for (const s of (opp.signals ?? []).slice(0, 4)) {
-    traits.push({ key: "factor", value: s, source: "signals" });
-  }
-
-  const graph = buildSignalGraph({
-    boostSymbols: [symbol],
-    activeNodeId: module === "crypto" ? "ai" : module === "penny" ? "housing" : "rates",
-  });
-  const neigh = neighborsOf(graph, graph.activeNodeId)
-    .slice(0, 4)
-    .map((n) => n.node?.label ?? "")
-    .filter(Boolean);
-
+  const factors = Array.isArray(opp.signals) ? [...new Set(opp.signals.map(value => text(value)).filter(Boolean))].slice(0,4) : [];
+  for (const factor of factors) traits.push({key:"factor",value:factor,source:"Provided signal label"});
   return {
-    symbol,
-    module,
-    traits,
-    relatedThemes: MODULE_THEMES[module] ?? ["Market intelligence"],
-    relatedNodes: neigh,
-    updatedAt: new Date().toISOString(),
+    symbol,module,traits,relatedThemes:factors,relatedNodes:[],provider,observedAt,
+    coverageNote: `${opp.dataQuality?.kind === "derived" ? "Derived proxy context" : "Supplied desk context"}. Missing traits remain unknown. Independent verification and measured cross-asset relationships are not established.`,
+    updatedAt:new Date().toISOString(),
   };
 }
-
 export function buildMarketGenomes(opportunities: FeedOpp[]): MarketGenome[] {
-  return opportunities.slice(0, 8).map(buildMarketGenome);
+  return opportunities.filter(opp => !!text(opp.symbol)).slice(0,8).map(buildMarketGenome);
 }
-
 export function genomeForSymbol(opportunities: FeedOpp[], symbol: string): MarketGenome | null {
-  const hit = opportunities.find(
-    (o) => String(o.symbol).toUpperCase() === symbol.toUpperCase()
-  );
-  if (hit) return buildMarketGenome(hit);
-  if (!symbol.trim()) return null;
-  return buildMarketGenome({
-    symbol,
-    module: "trades",
-    confidence: 55,
-    title: "Watch",
-    signals: ["Genome prior"],
-    reasons: ["No live desk hit — showing prior genome traits only."],
-    riskLevel: "medium",
-  });
+  const query = typeof symbol === "string" ? symbol.trim() : "";
+  if (!query) return null;
+  const tracked = new Set([query]);
+  const hit = opportunities.find(opp => matchesTrackedSymbol(tracked,typeof opp.symbol === "string" ? opp.symbol : ""));
+  return hit ? buildMarketGenome(hit) : null;
 }
