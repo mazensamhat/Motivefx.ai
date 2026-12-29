@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
-const requireFromTest = createRequire(import.meta.url);
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function loadCommonJsModule(relativePath, mocks = {}) {
@@ -69,7 +68,9 @@ test('reader entitlement plugin lets notifications mutate first, then removes AP
 });
 
 test('app config preserves existing plugins before adding the reader entitlement cleanup', () => {
-  const appConfig = loadCommonJsModule('mobile/app.config.js');
+  const appConfig = loadCommonJsModule('mobile/app.config.js', {
+    'expo/config-plugins': { withAppBuildGradle: c => c, withGradleProperties: c => c, withProjectBuildGradle: c => c },
+  });
   const config = appConfig({ config: { name: 'MotiveFX', plugins: ['expo-router'] } });
 
   assert.deepEqual(Array.from(config.plugins), ['expo-router', './plugins/withReaderEntitlements']);
