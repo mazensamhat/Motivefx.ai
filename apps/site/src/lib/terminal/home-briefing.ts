@@ -140,9 +140,8 @@ function opportunitySummary(o: Record<string, unknown> | undefined): string | nu
   const signals = (o.signals as string[] | undefined) ?? [];
   const reasons = (o.reasons as string[] | undefined) ?? [];
   const context = plainSignalText(signals[0] ?? reasons[0] ?? o.title);
-  const confidence = Number(o.confidence ?? 0);
-  const confidenceLine = confidence ? ` It has ${confidence}% signal attention.` : "";
-  return trimSentence(`${name} is the top radar item${context ? `, with ${context.toLowerCase()}` : ""}.${confidenceLine}`);
+  const lead = trimSentence(`${name} is the top radar item${context ? `, with ${context.toLowerCase()}` : ""}`, 110).replace(/[.!?]+$/, "");
+  return `${lead}. Review its sources and limitations.`;
 }
 
 function symbolMatch(tracked: Set<string>, opportunitySymbol: string): boolean {
@@ -231,7 +230,7 @@ function personalizedIntelFromContext(ctx: HomeUserContext, opportunities: Array
   let intelNote = "Star symbols on your radar to get signal coverage on Home.";
   if (radarHits.length) {
     const top = radarHits[0];
-    intelNote = `Radar hit: ${top.symbol} — ${top.title} (${top.confidence}% signal strength).`;
+    intelNote = `Radar hit: ${top.symbol} — ${top.title}. Review its sources and limitations.`;
   } else if (ctx.holdingsTotal > 0) {
     intelNote = `${ctx.holdingsTotal} holdings in your ledger — run AI Analyze on any module desk.`;
   }
@@ -572,7 +571,7 @@ export async function buildHomeBriefing(opts: {
     ? `Watch ${trimSentence(topBreak.claim, 90)} because ${trimSentence(topBreak.breakReason, 130)}`
     : topRisk
       ? `Watch ${opportunityDisplayName(topRisk)} because it carries ${topRisk.riskLevel} risk in today's scan.`
-      : "Risk is mostly headline-driven right now, so keep position sizing and timing in view.";
+      : "Available evidence does not establish an overall risk assessment. Review source coverage and limitations.";
 
   // Enrich theme watchlist rows with live probability
   const themeWatchlist = (intelPrefs?.themeWatchlist ?? []).map((t) => {

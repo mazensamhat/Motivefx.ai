@@ -59,6 +59,8 @@ test('saved account reads start before a slow shared feed finishes and no histor
  const brief=await pending;assert.equal(brief.personalized.holdingsCount,3);
  assert.equal(brief.compareLens.length,0);assert.equal(brief.breakingNewsCount,0);
  assert.equal(brief.marketConfidence,'UNAVAILABLE');
+ assert.match(brief.biggestRisk,/does not establish an overall risk assessment/);
+ assert.doesNotMatch(brief.biggestRisk,/headline-driven|position sizing/i);
 });
 
 test('volume proxy drivers do not imply on-chain transfers or wallet clusters',async()=>{
@@ -67,4 +69,18 @@ test('volume proxy drivers do not imply on-chain transfers or wallet clusters',a
  assert.equal(brief.opportunities[0].dataQuality.kind,'derived');
  assert.equal(brief.opportunities[0].signals.join(', '),'Trading volume, Market activity, Volume proxy');
  assert.doesNotMatch(brief.opportunities[0].signals.join(' '),/whale|wallet|on-chain/i);
+});
+
+test('Today retains actual source context without presenting heuristic weights as percentages',async()=>{
+ const f=await fixture({count:1,shared:async()=>({whales:[],lines:[],markets:[],congressTrades:[],options:[{symbol:'NVDA',type:'call',volOiRatio:5,premium:50000,timestamp:new Date().toISOString()}],penny:[],collectedAt:new Date().toISOString()})});
+ const brief=await f.api.buildHomeBriefing({userId:'owner'});
+ assert.equal(brief.opportunities[0].symbol,'NVDA');
+ assert.equal(brief.opportunities[0].dataQuality.provider,'Options flow');
+ assert.equal(brief.opportunities[0].dataQuality.freshness,'fresh');
+ assert.match(brief.topAiTip,/NVDA/);
+ assert.match(brief.personalized.intelNote,/Radar hit: NVDA/);
+ for(const text of [brief.topAiTip,brief.personalized.intelNote]) {
+  assert.doesNotMatch(text,/\d+(?:\.\d+)?%\s*signal (?:attention|strength)/i);
+  assert.match(text,/sources and limitations/);
+ }
 });
