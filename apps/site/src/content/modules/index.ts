@@ -21,14 +21,14 @@ export const MODULES: Record<string, EntityPageContent> = {
       {
         heading: "What MotiveFX stock intelligence includes",
         paragraphs: [
-          "Our stocks module is built for operators who need speed and context, not another generic screener. Every session surfaces a ranked set of opportunities with Motive Signal confidence scores, plain-English explanations, and links to deeper research briefs.",
+          "Our stocks module is built for operators who need speed and context, not another generic screener. Every session surfaces a ranked set of opportunities with Motive Signal confluence scores, plain-English explanations, and links to deeper research briefs.",
           "Coverage spans large-cap leaders, mid-cap growth names, and high-beta movers. We combine market data, SEC filings, earnings transcripts, and flow-derived signals into one terminal experience.",
         ],
       },
       {
         heading: "Motive Signal for equities",
         paragraphs: [
-          "Motive Signal is our proprietary 0–100 confidence score. It weights unusual volume, relative strength, institutional accumulation patterns, options activity, and AI-assessed narrative momentum.",
+          "Motive Signal is our proprietary 0–100 multi-factor confluence score, not a model confidence value or calibrated outcome probability. It weights unusual volume, relative strength, institutional accumulation patterns, options activity, and AI-assessed narrative momentum.",
           "Scores above 80 typically indicate multi-factor alignment — not a buy recommendation, but a prioritization signal for further research. Every score ships with a Why It Matters summary you can read in under 90 seconds.",
         ],
       },
@@ -76,7 +76,7 @@ export const MODULES: Record<string, EntityPageContent> = {
       {
         question: "What data sources power stock intelligence?",
         answer:
-          "We aggregate regulated market data, SEC EDGAR filings, exchange feeds (NASDAQ, NYSE), and licensed vendor streams. See our Data Sources page for the full list.",
+          "Equity quotes use Finnhub when configured. Unusual options flow and congress trades are labeled demo samples, not live exchange or SEC EDGAR feeds. See the Data Sources page for the full list.",
       },
       {
         question: "Can I use MotiveFX with only the stocks module?",
@@ -224,14 +224,14 @@ export const MODULES: Record<string, EntityPageContent> = {
     slug: "sports",
     title: "Sports Betting Analytics & Line Intelligence",
     metaDescription:
-      "AI sports betting analytics — line movement, sharp action, model edges, and MotiveFX intelligence for serious bettors.",
+      "Sports analytics — available bookmaker odds, line movement, source limitations, and MotiveFX research context.",
     kicker: "Sports betting",
-    lead: "Lines move for a reason. MotiveFX tracks sharp vs public money, injury-driven repricing, and model divergence so you bet with context, not gut feel.",
+    lead: "MotiveFX compares available bookmaker odds and line movement, with source and freshness labels where available. Odds-derived consensus is not observed betting ticket or money-flow data.",
     sections: [
       {
         heading: "Line movement intelligence",
         paragraphs: [
-          "See when books move numbers against public ticket count — a classic sharp signal. MotiveFX timestamps moves and tags likely catalysts.",
+          "Compare available bookmaker odds and timestamped line observations. These comparisons do not establish who placed bets, public ticket counts, or actual money-flow splits.",
         ],
       },
       {

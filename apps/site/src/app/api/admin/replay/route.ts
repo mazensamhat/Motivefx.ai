@@ -21,6 +21,8 @@ export async function GET() {
         status: j.status,
         asOfTimestamp: j.asOfTimestamp.toISOString(),
         signalsEvaluated: j.signalsEvaluated,
+        signalStanceAgreement: j.directionAccuracy,
+        // Retain the legacy response field for existing clients and stored jobs.
         directionAccuracy: j.directionAccuracy,
         result: j.resultJson ? JSON.parse(j.resultJson) : null,
         error: j.error,

@@ -50,10 +50,10 @@ export function filterStockActivity<
 >(items: T[], q: ActivityQuery): T[] {
   return items.filter((row) => {
     if (q.symbol && row.symbol?.toUpperCase() !== q.symbol) return false;
-    if (q.side && normalizeSide(row.side) !== q.side) return false;
+    if (q.side && String(row.side??"").toLowerCase() !== q.side) return false;
     if (q.minShares && (row.shares ?? 0) < q.minShares) return false;
     if (q.minPrice && (row.price ?? 0) < q.minPrice) return false;
-    if (q.maxPrice != null && (row.price ?? 0) > q.maxPrice) return false;
+    if (q.maxPrice != null && (row.price == null || row.price > q.maxPrice)) return false;
     if (!inDateRange(row.timestamp, q.dateFrom, q.dateTo)) return false;
     return true;
   });

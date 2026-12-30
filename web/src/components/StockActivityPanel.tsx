@@ -27,12 +27,12 @@ export function StockActivityPanel() {
     <ActivityPanel
       module="trades"
       title="Stock Activity"
-      subtitle="Who's buying and selling — block and insider flow."
+      subtitle="Reported filings and observed options activity. Missing prices remain unavailable."
       endpoint="/stocks/activity"
       filters={STOCK_FILTERS}
-      emptyMessage="No stock buys or sells yet. Check back as markets move."
+      emptyMessage="No records returned by this feed for these filters. Coverage may be incomplete."
       columns={[
-        { key: "timestamp", label: "Time", render: (r) => formatTime(r.timestamp) },
+        { key: "timestamp", label: "Reported time", render: (r) => `${typeof r.timestamp === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.timestamp) ? r.timestamp : formatTime(r.timestamp)}${r.timestampKind==="filing"?" (filed)":""}` },
         { key: "actor", label: "Who", mobilePrimary: true, mobilePriority: 0 },
         {
           key: "side",
@@ -66,13 +66,14 @@ export function StockActivityPanel() {
       buildWhy={(r) => ({
         title: `${String(r.side).toUpperCase()} flow on $${r.symbol}`,
         symbol: String(r.symbol),
-        confidence: 74,
+        confidence: undefined,
         reasons: [
-          String(r.note || "Block trade flagged on Trades activity feed."),
+          String(r.note || "Source description unavailable."),
+          `Source: ${String(r.sourceProvider??"not recorded")}. Fetched: ${formatTime(r.fetchedAt)}.`,
           `${formatShares(r.shares)} shares at ${formatPrice(r.price)} — ${formatUsd(r.amountUsd)} notional.`,
           `${String(r.actor)} side: ${String(r.side).toUpperCase()}. Informational context only.`,
         ],
-        signals: ["Block Flow", String(r.side).toUpperCase()],
+        signals: [r.actorType==="insider"?"Reported filing":"Reported activity",String(r.side).toUpperCase()],
       })}
     />
   );

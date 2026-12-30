@@ -164,6 +164,7 @@ export interface Recommendation {
 }
 
 export interface HomeOpportunity {
+  priorityReasons?: string[];
   dataQuality?: {provider:string;observedAt:string|null;freshness:"fresh"|"stale"|"unknown";kind:"observed"|"derived";independentSources:number;confidence:number};
   rankingScore?: number;
   relevance?: string;
@@ -242,7 +243,7 @@ export interface ConsensusBreak {
 export interface FutureScenarioBranch {
   id: string;
   label: string;
-  probability: number;
+  probability: number | null;
   effects: string[];
   invalidators?: string[];
 }
@@ -263,10 +264,15 @@ export interface MarketGenome {
   traits: Array<{ key: string; value: string | number; source?: string }>;
   relatedThemes: string[];
   relatedNodes: string[];
+  provider?: string;
+  observedAt?: string | null;
+  coverageNote?: string;
   updatedAt: string;
 }
 
 export interface HomeBriefing {
+  researchMissions?: import("../../packages/shared/src/research-missions").ResearchMission[];
+  researchMissionsStatus?: "available"|"unavailable"|"anonymous";
   marketData?: {collectedAt:string;ageSeconds:number;coverage:Array<{module:string;available:boolean}>;qualityNote:string};
   greeting: string;
   greetingName?: string | null;

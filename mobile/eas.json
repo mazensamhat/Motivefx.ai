@@ -21,19 +21,25 @@
         "EXPO_PUBLIC_API_URL": "https://www.motivefxai.com/api",
         "EXPO_PUBLIC_WEB_URL": "https://www.motivefxai.com",
         "EXPO_PUBLIC_TERMINAL_URL": "https://www.motivefxai.com/terminal",
-        "EXPO_PUBLIC_IAP_ENABLED": "false"
+        "EXPO_PUBLIC_IAP_ENABLED": "false",
+        "EXPO_PUBLIC_PUSH_ENABLED": "false"
       }
     },
     "production": {
       "autoIncrement": false,
       "android": {
-        "buildType": "app-bundle"
+        "buildType": "app-bundle",
+        "resourceClass": "medium"
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://www.motivefxai.com/api",
         "EXPO_PUBLIC_WEB_URL": "https://www.motivefxai.com",
         "EXPO_PUBLIC_TERMINAL_URL": "https://www.motivefxai.com/terminal",
-        "EXPO_PUBLIC_IAP_ENABLED": "false"
+        "EXPO_PUBLIC_IAP_ENABLED": "false",
+        "EXPO_PUBLIC_PUSH_ENABLED": "false"
+      },
+      "ios": {
+        "resourceClass": "medium"
       }
     }
   },
@@ -42,6 +48,9 @@
       "android": {
         "serviceAccountKeyPath": "./google-play-service-account.json",
         "track": "internal"
+      },
+      "ios": {
+        "ascAppId": "6789334125"
       }
     }
   }

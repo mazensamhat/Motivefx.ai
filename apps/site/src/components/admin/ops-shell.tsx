@@ -128,8 +128,7 @@ export function OpsShell({
         </div>
 
         <footer className="ops-sidebar-status">
-          <span className="ops-status-pulse" aria-hidden />
-          All systems operational · Last checked 1m ago
+          <Link href="/admin/health-audits">View verified health checks</Link>
         </footer>
       </aside>
 

@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { WinHookModal } from "../components/WinHookModal";
 import { useAuth } from "./useAuth";
 import { resolveAcquisitionChannel } from "../lib/acquisition";
 import { apiGet, apiPost, getUserId } from "../lib/api";
@@ -61,9 +60,6 @@ export function ModulesProvider({ children }: { children: React.ReactNode }) {
   const [annualPrice, setAnnualPrice] = useState(799);
   const [plan, setPlan] = useState<UserPlanSnapshot>(DEFAULT_PLAN);
   const [simulation, setSimulation] = useState<SimulationStatus | null>(null);
-  const [winOpen, setWinOpen] = useState(false);
-  const [winStory, setWinStory] = useState<WinStory | null>(null);
-  const [winModule, setWinModule] = useState("");
   const prevTierRef = useRef<PricingTierId | null>(null);
   const applyModulesPayload = useCallback((data: {
     active?: string[]; catalog?: ModuleCatalog; hasAnnual?: boolean; annualPrice?: number;
@@ -129,13 +125,8 @@ export function ModulesProvider({ children }: { children: React.ReactNode }) {
     busy.current = task;
     try { await task; } finally { if (busy.current === task) busy.current = null; }
   }, [authLoading, authError, isAuthenticated, user?.userId, applyModulesPayload, applySitePlanOnly]);
-  const triggerWinHook = useCallback(async (module: string) => {
-    if (hasAnnual) return;
-    try {
-      const story = await apiGet<WinStory>(`/advisor/win-hook/${module}`);
-      setWinStory(story); setWinModule(module); setWinOpen(true);
-    } catch { /* Optional story is not on the access path. */ }
-  }, [hasAnnual]);
+  // The annual-plan promotion is retired; retain the callback contract for old callers.
+  const triggerWinHook = useCallback(async (_module: string) => {}, []);
   const subscribeModule = useCallback(async (module: string) => {
     if (isNativeShell()) {
       if (isNativeIapAvailable()) requestNativeIapPurchase("lite", getUserId());
@@ -150,6 +141,7 @@ export function ModulesProvider({ children }: { children: React.ReactNode }) {
     else { await refresh(); window.dispatchEvent(new Event("motivefx:platform-setup")); await triggerWinHook(module === "bundle" ? "trades" : module); }
   }, [refresh, triggerWinHook, openAuth, isAuthenticated]);
   const subscribeTier = useCallback(async (tier: PricingTierId, selectedMarkets: string[] = []) => {
+    if (tier === "elite") throw new Error("Elite is no longer available for new purchases.");
     if (isNativeShell()) {
       if (isNativeIapAvailable()) requestNativeIapPurchase(tier, getUserId());
       return;
@@ -162,16 +154,10 @@ export function ModulesProvider({ children }: { children: React.ReactNode }) {
     if (res.checkoutUrl) window.location.href = res.checkoutUrl;
     else { await refresh(); window.dispatchEvent(new Event("motivefx:platform-setup")); window.dispatchEvent(new Event("motivefx:entitlements-changed")); }
   }, [refresh, openAuth, isAuthenticated]);
+  // The former annual offer is retired. Old callers open the current plan list.
   const subscribeAnnual = useCallback(async () => {
-    if (isNativeShell()) { if (isNativeIapAvailable()) requestNativeIapPurchase("elite", getUserId()); return; }
-    if (!isAuthenticated) { openAuth("register"); return; }
-    const res = await apiPost<{ checkoutUrl?: string; demoMode?: boolean }>("/advisor/billing/annual-checkout", {
-      user_id: getUserId(), acquisition_channel: resolveAcquisitionChannel(),
-      success_url: `${window.location.origin}/?annual=1`, cancel_url: window.location.href,
-    });
-    if (res.checkoutUrl) window.location.href = res.checkoutUrl;
-    else { await refresh(); setWinOpen(false); window.dispatchEvent(new Event("motivefx:platform-setup")); }
-  }, [refresh, openAuth, isAuthenticated]);
+    window.location.hash = "pricing";
+  }, []);
   useEffect(() => {
     const onAuth = () => { void refresh(); };
     window.addEventListener("motivefx:auth-changed", onAuth);
@@ -207,8 +193,6 @@ export function ModulesProvider({ children }: { children: React.ReactNode }) {
     tier: plan.tier, plan, allowedMarkets, hasModule, hasFeature, isSimulationOnly, refresh, triggerWinHook,
     subscribeModule, subscribeAnnual, subscribeTier }}>
     {children}
-    {winOpen && winStory && !hasAnnual && !isNativeIosShell() && <WinHookModal story={winStory} subscribedModule={winModule}
-      annualPrice={annualPrice} onUpgrade={subscribeAnnual} onDismiss={() => setWinOpen(false)} />}
   </ModulesContext.Provider>;
 }
 export function useModules() {

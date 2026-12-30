@@ -7,19 +7,23 @@ const require = createRequire(new URL('../web/package.json',import.meta.url));
 const ts=require('typescript');
 async function load(path,mocks={}) {
  const module={exports:{}};
- vm.runInNewContext(ts.transpileModule(await readFile(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{
+ vm.runInNewContext(ts.transpileModule(await readFile(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{
   module,exports:module.exports,console,setTimeout,clearTimeout,
   require:name=>{if(name in mocks)return mocks[name];throw Error(`Unmocked ${name}`);},
  });return module.exports;
 }
+const research=await load("../packages/shared/src/research-missions.ts");
+const priority=await load("../packages/shared/src/research-priority.ts",{"./research-missions":research});
 const saved=await load('../packages/shared/src/saved-data-state.ts');
 const provenance=await load('../packages/shared/src/provenance.ts');
 const quality=await load('../apps/site/src/lib/terminal/data-quality.ts',{'../../../../../packages/shared/src/provenance':provenance});
-async function fixture({failed=false,count=0,shared}={}) {
+async function fixture({failed=false,count=0,trackedSymbols,shared}={}) {
  let reads=0;
  const api=await load('../apps/site/src/lib/terminal/home-briefing.ts',{
-  './portfolio':{portfolioSnapshot:async()=>{reads++;if(failed)throw Error('pool unavailable');return {counts:{trades:count,penny:0,crypto:0},symbols:{trades:count?['NVDA']:[],penny:[],crypto:[]}};}},
+  './portfolio':{portfolioSnapshot:async()=>{reads++;if(failed)throw Error('pool unavailable');return {counts:{trades:count,penny:0,crypto:0},symbols:{trades:trackedSymbols ?? (count?['NVDA']:[]),penny:[],crypto:[]}};}},
   './data-quality':quality,
+  '../../../../../packages/shared/src/research-priority':priority,
+  '../../../../../packages/shared/src/research-missions':research,
   '../../../../../packages/shared/src/provenance':provenance,
   './shared-home-feeds':{getSharedHomeFeeds:shared ?? (async()=>({whales:[],lines:[],markets:[],congressTrades:[],options:[],penny:[],collectedAt:new Date().toISOString()}))},
   './bets':{listBets:async()=>[]},'./predictions':{listPredictions:async()=>[]},'./watchlist':{listWatchlist:async()=>[]},
@@ -55,6 +59,8 @@ test('saved account reads start before a slow shared feed finishes and no histor
  const brief=await pending;assert.equal(brief.personalized.holdingsCount,3);
  assert.equal(brief.compareLens.length,0);assert.equal(brief.breakingNewsCount,0);
  assert.equal(brief.marketConfidence,'UNAVAILABLE');
+ assert.match(brief.biggestRisk,/does not establish an overall risk assessment/);
+ assert.doesNotMatch(brief.biggestRisk,/headline-driven|position sizing/i);
 });
 
 test('volume proxy drivers do not imply on-chain transfers or wallet clusters',async()=>{
@@ -63,4 +69,33 @@ test('volume proxy drivers do not imply on-chain transfers or wallet clusters',a
  assert.equal(brief.opportunities[0].dataQuality.kind,'derived');
  assert.equal(brief.opportunities[0].signals.join(', '),'Trading volume, Market activity, Volume proxy');
  assert.doesNotMatch(brief.opportunities[0].signals.join(' '),/whale|wallet|on-chain/i);
+});
+
+test('Today retains actual source context without presenting heuristic weights as percentages',async()=>{
+ const f=await fixture({count:1,shared:async()=>({whales:[],lines:[],markets:[],congressTrades:[],options:[{symbol:'NVDA',type:'call',volOiRatio:5,premium:50000,timestamp:new Date().toISOString()}],penny:[],collectedAt:new Date().toISOString()})});
+ const brief=await f.api.buildHomeBriefing({userId:'owner'});
+ assert.equal(brief.opportunities[0].symbol,'NVDA');
+ assert.equal(brief.opportunities[0].dataQuality.provider,'Options flow');
+ assert.equal(brief.opportunities[0].dataQuality.freshness,'fresh');
+ assert.match(brief.topAiTip,/NVDA/);
+ assert.match(brief.personalized.intelNote,/Radar hit: NVDA/);
+ for(const text of [brief.topAiTip,brief.personalized.intelNote]) {
+  assert.doesNotMatch(text,/\d+(?:\.\d+)?%\s*signal (?:attention|strength)/i);
+  assert.match(text,/sources and limitations/);
+ }
+});
+
+for(const [holding,signal,expected] of [
+ ['A','NVDA',0],['NVDA','A',0],['NVDA','NVDAX',0],['NVDA','',0],['A','A',1],
+ ['','NVDA',0],['NVDA','NVDA',1],[' $nvda ','NVDA',1],['NVDA',' $nvda ',1],
+]) test(`Today relevance requires exact nonempty identity: ${JSON.stringify(holding)} vs ${JSON.stringify(signal)}`,async()=>{
+ const f=await fixture({count:1,trackedSymbols:[holding],shared:async()=>({whales:[],lines:[],markets:[],congressTrades:[],options:[{symbol:signal,type:'call',volOiRatio:5,premium:50000,timestamp:new Date().toISOString()}],penny:[],collectedAt:new Date().toISOString()})});
+ const brief=await f.api.buildHomeBriefing({userId:'owner'});
+ assert.equal(brief.personalized.holdingsCount,1);
+ assert.equal(brief.opportunities.length,1,'Unrelated feed evidence remains available for research');
+ assert.equal(brief.personalized.radarSignalCount,expected);
+ assert.equal(brief.personalized.radarHits.length,expected);
+ assert.equal(brief.moduleSummaries.find(row=>row.module==='trades').newSignals,expected);
+ assert.equal(brief.opportunities[0].relevance,expected?'Matches your holdings or watchlist':'Market context; no saved-symbol match');
+ assert.equal(brief.opportunities[0].priorityReasons.includes('Matches your holdings or watchlist'),!!expected);
 });
