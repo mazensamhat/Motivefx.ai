@@ -1,5 +1,11 @@
 /** iOS is a reader without APNs. Android delivery remains explicitly gated at runtime. */
 module.exports = ({ config }) => ({
   ...config,
-  plugins: [...(config.plugins ?? []), './plugins/withReaderEntitlements', './plugins/withAndroidReleaseOptimization'],
+  newArchEnabled: true,
+  plugins: [
+    ...(config.plugins ?? []),
+    ['expo-build-properties', { ios: { enableSceneSupport: true } }],
+    './plugins/withReaderEntitlements',
+    './plugins/withAndroidReleaseOptimization',
+  ],
 });
