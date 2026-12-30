@@ -1,4 +1,4 @@
-import { ArrowRight, Bot, CalendarDays, Search, ShieldAlert, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, Bot, CalendarDays, ShieldAlert, Sparkles, TrendingUp } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useHomeBriefing } from "../hooks/useHomeBriefing";
 import type { TabId } from "../types";
@@ -10,6 +10,8 @@ import "../styles/home-research.css";
 import { AudioBriefingButton } from "./AudioBriefingButton";
 import { FeatureGate } from "./FeatureGate";
 import { AfterBriefPaint } from "./AfterBriefPaint";
+import {ResearchWorkspace} from "./ResearchWorkspace";
+import {DeferredMarketTools} from "./DeferredMarketTools";
 import { mapOpportunitiesToRadarCards, mapThemesToRadarCards, OpportunityRadarBoard } from "./OpportunityRadarBoard";
 
 const HomeResearchDialog = lazy(() =>
@@ -29,9 +31,6 @@ const MarketClose = lazy(() =>
 );
 const MotiveTrackRecord = lazy(() =>
   import("./MotiveV2TrustLayer").then((m) => ({ default: m.MotiveTrackRecord }))
-);
-const MotiveWatchAgents = lazy(() =>
-  import("./MotiveV2TrustLayer").then((m) => ({ default: m.MotiveWatchAgents }))
 );
 const Phase2IntelPanels = lazy(() =>
   import("./Phase2IntelPanels").then((m) => ({ default: m.Phase2IntelPanels }))
@@ -94,25 +93,9 @@ export function MotiveV2Home({ onNavigate }: Props) {
       {error && <div className="v2-warmup">Live feeds are catching up. Showing the latest available brief.</div>}
       {b.marketData && <details className="v2-warmup"><summary>Market snapshot · {Math.floor(b.marketData.ageSeconds/60)} min old · Data coverage</summary><p>{b.marketData.qualityNote}</p><p>{b.marketData.coverage.map(item=>`${item.module}: ${item.available ? "available" : "no verified feed items"}`).join(" · ")}</p></details>}
       {b.personalized?.savedDataStatus === "unavailable" && <div className="v2-warmup" role="status">Saved holdings and radar are temporarily unavailable. <button type="button" className="btn btn-sm" onClick={() => void refresh()}>Retry saved data</button></div>}
+      <ResearchWorkspace onPrefsChanged={()=>void refresh()} briefing={b} onReview={item=>setReview({type:"opportunity",source:item})} onNavigate={onNavigate}/>
+      <DeferredMarketTools>
       <Suspense fallback={null}><SinceYouWereAway /></Suspense>
-
-      <section className="v2-hero">
-        <div className="v2-hero-copy">
-          <span className="v2-eyebrow">MOTIVE AI</span>
-          <h1>One AI. Every Market.</h1>
-          <p className="v2-hero-markets">Stocks · Crypto · Sports · Predictions</p>
-          <p className="v2-hero-sub">Find opportunities. Understand why. Track what changes.</p>
-          <button className="v2-command" type="button" onClick={() => ask()}>
-            <Search size={18} /><span>Search or ask Motive anything…</span><b>→</b>
-          </button>
-          <div className="v2-quick">
-            {["Best opportunities today","Lower-risk ideas","Crypto movers","What changed?"].map((q) => (
-              <button type="button" key={q} onClick={() => ask(q)}>{q}</button>
-            ))}
-          </div>
-        </div>
-        <div className="v2-hero-orb" aria-hidden><div className="v2-orb-core">M</div></div>
-      </section>
 
       <section className="v2-kpis" aria-label="Motive summary">
         <button type="button" onClick={() => document.getElementById("opportunity-radar")?.scrollIntoView({behavior:"smooth"})}>
@@ -219,7 +202,6 @@ export function MotiveV2Home({ onNavigate }: Props) {
         <FeatureGate feature="portfolio_intelligence"><PortfolioIntelligence /></FeatureGate>
         <MarketClose />
         <FeatureGate feature="advanced_analytics"><MotiveTrackRecord /></FeatureGate>
-        <FeatureGate feature="push_notifications"><MotiveWatchAgents briefing={b} onPrefsChanged={() => void refresh()} /></FeatureGate>
       </Suspense></AfterBriefPaint>
 
       <section className="v2-pro-legacy" id="v2-pro-intelligence">
@@ -252,6 +234,7 @@ export function MotiveV2Home({ onNavigate }: Props) {
         <div><span className="v2-eyebrow">ASK MOTIVE</span><h2>Turn all that market noise into an answer.</h2><p>Ask about a pick, your portfolio, risk, news, or what changed.</p></div>
         <button className="v2-primary" type="button" onClick={() => ask()}>Open Ask Motive <ArrowRight size={16}/></button>
       </section>
+      </DeferredMarketTools>
     </div>
   );
 }

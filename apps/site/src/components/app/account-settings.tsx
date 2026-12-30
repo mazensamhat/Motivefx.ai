@@ -192,7 +192,7 @@ export function AccountSettings({
           </h2>
           <p className="mt-1 text-sm text-slate-400">
             {showOnboarding
-              ? "Elite white-glove onboarding or priority concierge — we reply within 1 business day."
+              ? "Legacy annual onboarding or priority concierge — we reply within 1 business day."
               : "Ultra+ priority support for desk setup, teams, and API workflows."}
           </p>
           <form onSubmit={submitConcierge} className="mt-4 space-y-4 max-w-md">

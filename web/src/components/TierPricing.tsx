@@ -1,8 +1,8 @@
-import { Check, Sparkles, Star } from "lucide-react";
+import { Check, Star } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   PRICING_FEATURE_MATRIX,
-  PRICING_TIERS,
+  AVAILABLE_PRICING_TIERS,
   formatTierPrice,
   requiredMarketPicks,
   upgradeTiersFrom,
@@ -106,7 +106,7 @@ export function TierPricing() {
       return;
     }
     const picks = requiredMarketPicks(tierId);
-    const t = PRICING_TIERS.find((x) => x.id === tierId)!;
+    const t = AVAILABLE_PRICING_TIERS.find((x) => x.id === tierId)!;
     if (picks != null) {
       setPicker({ tierId, name: t.name, picks });
       return;
@@ -143,8 +143,8 @@ export function TierPricing() {
         <div className="module-pricing-header">
           <h3 className="pricing-terminal-title">Your plan</h3>
           <p className="tier-pricing-current">
-            <strong>{currentTier.replace("_", " ").toUpperCase()}</strong>
-            {" — "}you’re on the highest tier. Manage billing from Account.
+            <strong>{currentTier === "elite" ? "LEGACY ANNUAL" : currentTier.replace("_", " ").toUpperCase()}</strong>
+            {" — "}no higher plans are available. Manage your existing subscription from Account.
           </p>
         </div>
         {native && nativeIap && (
@@ -156,7 +156,7 @@ export function TierPricing() {
             Restore purchases
           </button>
         )}
-        <BillingFinePrint annualPrice={1299} className="tier-pricing-fine-print" compact />
+        <BillingFinePrint className="tier-pricing-fine-print" compact />
       </div>
     );
   }
@@ -176,7 +176,7 @@ export function TierPricing() {
         </p>
         {subscribed && (
           <p className="tier-pricing-current">
-            Your plan: <strong>{currentTier.replace("_", " ").toUpperCase()}</strong>
+            Your plan: <strong>{currentTier === "elite" ? "LEGACY ANNUAL" : currentTier.replace("_", " ").toUpperCase()}</strong>
           </p>
         )}
       </div>
@@ -193,11 +193,6 @@ export function TierPricing() {
               {t.featured && (
                 <span className="tier-pricing-badge">
                   <Star size={12} /> Most popular
-                </span>
-              )}
-              {t.id === "elite" && (
-                <span className="tier-pricing-badge elite">
-                  <Sparkles size={12} /> VIP
                 </span>
               )}
               <h4>{t.name}</h4>
@@ -227,7 +222,6 @@ export function TierPricing() {
                     <li>Beta features · concierge support</li>
                   </>
                 )}
-                {t.id === "elite" && <li>White-glove onboarding · early AI models · product feedback</li>}
               </ul>
               {isCurrent ? (
                 <span className="tier-pricing-owned">
@@ -246,8 +240,6 @@ export function TierPricing() {
                       : "Loading…"
                     : native && nativeIap
                       ? "Subscribe in app"
-                      : t.id === "elite"
-                        ? "Get Elite"
                         : "Start free trial"}
                 </button>
               )}
@@ -276,7 +268,7 @@ export function TierPricing() {
               <thead>
                 <tr>
                   <th>Feature</th>
-                  {PRICING_TIERS.map((t) => (
+                  {AVAILABLE_PRICING_TIERS.map((t) => (
                     <th key={t.id}>{t.name}</th>
                   ))}
                 </tr>
@@ -285,7 +277,7 @@ export function TierPricing() {
                 {PRICING_FEATURE_MATRIX.map((row) => (
                   <tr key={row.feature}>
                     <td>{row.feature}</td>
-                    {PRICING_TIERS.map((t) => (
+                    {AVAILABLE_PRICING_TIERS.map((t) => (
                       <td key={t.id}>{cellForTier(row, t.id)}</td>
                     ))}
                   </tr>

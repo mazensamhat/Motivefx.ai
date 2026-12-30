@@ -3,6 +3,7 @@
  * Dual-writes with in-process rings so Live Ops stays fast on cold starts.
  */
 
+import { createHash } from "node:crypto";
 import { prisma } from "@motivefx/database";
 import type { TelemetryEnvelope } from "./telemetry-envelope";
 import type { AuditRecord } from "./audit";
@@ -43,7 +44,7 @@ export async function persistTelemetry(envelope: TelemetryEnvelope): Promise<voi
   }
 }
 
-export async function loadRecentTelemetry(limit = 50): Promise<TelemetryEnvelope[]> {
+export async function loadRecentTelemetry(limit = 50, options: { strict?: boolean } = {}): Promise<TelemetryEnvelope[]> {
   try {
     const rows = await prisma.opsTelemetryEvent.findMany({
       orderBy: { observedAt: "desc" },
@@ -77,6 +78,7 @@ export async function loadRecentTelemetry(limit = 50): Promise<TelemetryEnvelope
       instrumentationErrors: JSON.parse(r.instrumentationJson || "[]") as string[],
     }));
   } catch (e) {
+    if (options.strict) throw e;
     console.warn("[ops/durable] telemetry load failed", e);
     return [];
   }
@@ -305,22 +307,29 @@ async function persistSignalSnapshotOnce(input: {
       driverGroups.set(group, (driverGroups.get(group) ?? 0) + contribution);
     }
     const sortedDrivers = [...driverGroups.entries()].sort((a, b) => b[1] - a[1]);
-    await prisma.marketDnaSnapshot.create({
-      data: {
-        asset: input.symbol,
-        version: input.engineVersion,
-        primaryDriversJson: JSON.stringify(sortedDrivers.slice(0, 3).map(([group]) => group)),
-        negativeJson: JSON.stringify(
-          sortedDrivers
-            .filter(([, value]) => value < 0)
-            .slice(0, 3)
-            .map(([group]) => group)
-        ),
-        currentRegime: classifyMotiveStance(score),
-        confidence: conf,
-        signal: input.motiveSignal ?? undefined,
-        recordedAt: new Date(input.recordedAt),
-      },
+    // The signal is upserted by ledgerId. Use the same deterministic identity
+    // for its DNA so retries and concurrent page loads cannot duplicate rows.
+    // Historical duplicate rows remain untouched pending separate review.
+    const dnaId = `market-dna:${input.ledgerId}`;
+    const dnaData = {
+      asset: input.symbol,
+      version: input.engineVersion,
+      primaryDriversJson: JSON.stringify(sortedDrivers.slice(0, 3).map(([group]) => group)),
+      negativeJson: JSON.stringify(
+        sortedDrivers
+          .filter(([, value]) => value < 0)
+          .slice(0, 3)
+          .map(([group]) => group)
+      ),
+      currentRegime: classifyMotiveStance(score),
+      confidence: conf,
+      signal: input.motiveSignal ?? undefined,
+      recordedAt: new Date(input.recordedAt),
+    };
+    await prisma.marketDnaSnapshot.upsert({
+      where: { id: dnaId },
+      create: { id: dnaId, ...dnaData },
+      update: dnaData,
     });
   } catch (error) {
     console.warn("[ops/durable] market DNA persist failed", error);
@@ -444,9 +453,22 @@ export async function persistDnaProfiles(
   }[]
 ): Promise<void> {
   if (!profiles.length) return;
+  // Repeated Ops reads and concurrent retries must not write the same
+  // profile three times within a short interval. A new minute or changed
+  // content receives a new identity, preserving legitimate fresh snapshots.
+  const recordedAt = new Date();
+  const minuteBucket = recordedAt.toISOString().slice(0, 16);
   try {
     await prisma.marketDnaSnapshot.createMany({
       data: profiles.map((p) => ({
+        id: `market-dna-bulk:${minuteBucket}:${createHash("sha256")
+          .update(JSON.stringify([
+            p.asset, p.version, p.primaryDrivers, p.negativeSensitivities,
+            p.currentRegime, p.confidence, p.signal,
+          ]))
+          .digest("hex")
+          .slice(0, 24)}`,
+        recordedAt,
         asset: p.asset,
         version: p.version,
         primaryDriversJson: JSON.stringify(p.primaryDrivers),
@@ -455,6 +477,7 @@ export async function persistDnaProfiles(
         confidence: p.confidence,
         signal: p.signal ?? undefined,
       })),
+      skipDuplicates: true,
     });
   } catch (e) {
     console.warn("[ops/durable] dna persist failed", e);
@@ -472,8 +495,8 @@ export async function upsertIncident(input: {
   source: string;
 }): Promise<void> {
   const now = new Date();
-  try {
-    await prisma.opsIncidentRecord.upsert({
+  await prisma.$transaction(async (tx) => {
+    const row = await tx.opsIncidentRecord.upsert({
       where: { id: input.id },
       create: {
         id: input.id,
@@ -497,38 +520,70 @@ export async function upsertIncident(input: {
         runbook: input.runbook,
       },
     });
-  } catch (e) {
-    console.warn("[ops/durable] incident upsert failed", e);
-  }
+    // A live condition can recur after resolution. Persist the reopened state
+    // rather than displaying it only in the current HTTP response.
+    if (row.status === "resolved") {
+      await tx.opsIncidentRecord.update({
+        where: { id: input.id },
+        data: { status: "open", resolvedAt: null, acknowledgedBy: null, acknowledgedAt: null },
+      });
+    }
+  });
 }
 
 export async function updateIncidentStatus(input: {
   id: string;
-  status: string;
+  status: "open" | "acknowledged" | "investigating" | "resolved";
+  actorId: string;
   actorEmail: string;
-}): Promise<void> {
-  try {
-    await prisma.opsIncidentRecord.update({
+}): Promise<boolean> {
+  // Status and its success audit are one commit. A failed audit must not leave
+  // a status change behind, and concurrent operators need an accurate before.
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM "OpsIncidentRecord" WHERE id = ${input.id} FOR UPDATE
+    `;
+    if (!locked.length) return false;
+    const before = await tx.opsIncidentRecord.findUnique({ where: { id: input.id } });
+    if (!before) return false;
+    const now = new Date();
+    await tx.opsIncidentRecord.update({
       where: { id: input.id },
       data: {
         status: input.status,
-        acknowledgedBy: input.actorEmail,
-        acknowledgedAt: new Date(),
-        resolvedAt: input.status === "resolved" ? new Date() : undefined,
+        acknowledgedBy: input.status === "open" ? null : input.actorEmail,
+        acknowledgedAt: input.status === "open" ? null : now,
+        resolvedAt: input.status === "resolved" ? now : null,
       },
     });
-  } catch (e) {
-    console.warn("[ops/durable] incident update failed", e);
-  }
+    await tx.opsAuditEvent.create({
+      data: {
+        actorId: input.actorId,
+        actorEmail: input.actorEmail,
+        action: "ops.incident.acknowledge",
+        capability: "manage_runtime_config",
+        risk: "HIGH",
+        targetType: "incident",
+        targetId: input.id,
+        beforeJson: JSON.stringify({ status: before.status }),
+        afterJson: JSON.stringify({ status: input.status }),
+        result: "success",
+        environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "development",
+        observedAt: now,
+      },
+    });
+    return true;
+  });
 }
 
-export async function loadIncidents(limit = 100) {
+export async function loadIncidents(limit = 100, options: { strict?: boolean } = {}) {
   try {
     return await prisma.opsIncidentRecord.findMany({
       orderBy: { lastSeen: "desc" },
       take: limit,
     });
-  } catch {
+  } catch (error) {
+    if (options.strict) throw error;
     return [];
   }
 }
