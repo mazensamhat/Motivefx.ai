@@ -53,7 +53,8 @@ with sync_playwright() as p:
     if os.environ.get('CHROMIUM_PATH'): options['executable_path']=os.environ['CHROMIUM_PATH']
     browser=p.chromium.launch(**options)
     for mode,width,theme in [('web',320,'light'),('web',1440,'dark'),('android',390,'light'),('ios',768,'dark')]:
-        ctx,page,errors=r.render(browser,width,mode)
+        ctx,page,errors=r.render(browser,width,mode,extra_init='Object.hasOwn=undefined;' if mode=='android' else '')
+        if mode=='android': assert page.evaluate('typeof Object.hasOwn')=='undefined'
         try:
             if page.evaluate('document.documentElement.dataset.colorTheme')!=theme: page.locator('.theme-toggle').evaluate('(e)=>e.click()')
             page.evaluate(SAVES)

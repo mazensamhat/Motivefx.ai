@@ -9,7 +9,7 @@ const KINDS: Record<string, OpportunityKind> = {
 };
 export const HOME_SPORTS = ["football", "basketball", "baseball", "hockey", "soccer", "mma", "tennis", "other"] as const;
 export const HOME_CATEGORIES = ["geopolitics", "politics", "sports", "economy", "entertainment", "science", "crypto", "other"] as const;
-export function opportunityKind(module: string): OpportunityKind | null { const key = module.trim().toLowerCase(); return Object.hasOwn(KINDS, key) ? KINDS[key] : null; }
+export function opportunityKind(module: string): OpportunityKind | null { const key = module.trim().toLowerCase(); return Object.prototype.hasOwnProperty.call(KINDS, key) ? KINDS[key] : null; }
 export function opportunityTab(kind: OpportunityKind): TabId { return kind === "trades" ? "stocks" : kind; }
 export function reportedScore(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100 ? Math.round(value) : null;

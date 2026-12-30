@@ -2,10 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
+import vm from 'node:vm';
 const source = stripTypeScriptTypes(await readFile(new URL('../web/src/lib/homeOpportunityActions.ts', import.meta.url), 'utf8'));
 const { buildOpportunitySave, EMPTY_SAVE_DRAFT, opportunityKind, opportunityView, reportedScore, relatedOpportunities, saveWasAcknowledged } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const opp = (module, symbol='NVDA', extras={}) => ({id:'qa',module,symbol,title:'QA observed context',confidence:74,riskLevel:'medium',reasons:['QA evidence'],...extras});
 const draft = (changes={}) => ({...EMPTY_SAVE_DRAFT,...changes});
+test('market identity works in WebViews without Object.hasOwn and rejects prototype names',()=>{
+ const context=vm.createContext({});
+ vm.runInContext('Object.hasOwn=undefined;',context);
+ const result=vm.runInContext(source.replace(/^export /gm,'')+'; [opportunityKind(" Stocks "), opportunityKind("crypto"), opportunityKind("constructor"), opportunityKind("__proto__"), opportunityKind("toString"), opportunityKind("unknown")]',context);
+ assert.deepEqual(Array.from(result),['trades','crypto',null,null,null,null]);
+ assert.equal(vm.runInContext('typeof Object.hasOwn',context),'undefined');
+});
 for (const [input, expected] of [['stocks','trades'],['trades','trades'],['crypto','crypto'],['penny','penny'],['pinkslips','penny'],['pink_sheets','penny'],['betting','betting'],['sports','betting'],['predictions','predictions']]) {
  test(`known market alias ${input}`,()=>assert.equal(opportunityKind(input),expected));
 }
