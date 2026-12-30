@@ -139,23 +139,20 @@ async function fetchWithAuth(input: string, init: RequestInit, retry = true): Pr
 }
 
 async function parseApiError(res: Response): Promise<string> {
-  const err = await res.json().catch(() => ({}));
-  const detail = (err as { detail?: unknown }).detail;
-  if (typeof detail === "object" && detail && "message" in detail) {
-    return String((detail as { message: string }).message);
-  }
-  if (typeof detail === "string") {
-    if (/connection pool|pris\.ly|P2024|timed out/i.test(detail)) {
+  const body: unknown = await res.json().catch(() => null);
+  const err = body && typeof body === "object" && !Array.isArray(body)
+    ? body as Record<string, unknown> : {};
+  const detail = err.detail;
+  const nested = detail && typeof detail === "object" && !Array.isArray(detail)
+    ? (detail as Record<string, unknown>).message : undefined;
+  const message = typeof nested === "string" && nested.trim() ? nested
+    : typeof detail === "string" && detail.trim() ? detail
+    : typeof err.error === "string" && err.error.trim() ? err.error : null;
+  if (message) {
+    if (/connection pool|pris\.ly|P2024|timed out/i.test(message)) {
       return "Still loading — try again in a moment.";
     }
-    return detail;
-  }
-  const error = (err as { error?: unknown }).error;
-  if (typeof error === "string" && error) {
-    if (/connection pool|pris\.ly|P2024|timed out/i.test(error)) {
-      return "Still loading — try again in a moment.";
-    }
-    return error;
+    return message;
   }
   if (res.status >= 500) return "Still loading — try again in a moment.";
   return `Request failed: ${res.status}`;
