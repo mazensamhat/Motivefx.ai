@@ -39,9 +39,9 @@ test('Expo creates an actual project fingerprint with the patched matcher',async
   assert.ok(result.sources.length>0);
 });
 
-test('SDK config enables the supported iOS scene lifecycle and required architecture',()=>{
+test('SDK config enables the supported iOS scene lifecycle and omits the obsolete architecture option',()=>{
   const config=req('./app.config.js')({config:{name:'Fixture',slug:'fixture',newArchEnabled:false}});
-  assert.equal(config.newArchEnabled,true);
+  assert.equal(Object.hasOwn(config,'newArchEnabled'),false);
   const properties=config.plugins.find(p=>Array.isArray(p)&&p[0]==='expo-build-properties');
   assert.equal(properties[1].ios.enableSceneSupport,true);
 });

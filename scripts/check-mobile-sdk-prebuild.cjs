@@ -39,7 +39,9 @@ if(process.argv.includes('--prepare-only')){
   if(platforms==='all'){
     const find=(dir,name)=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?find(path.join(dir,e.name),name):e.name===name?[path.join(dir,e.name)]:[]);
     const pluginReq=createRequire(req.resolve('@expo/config-plugins'));
-    const plist=pluginReq('@expo/plist');
+    const plistModule=pluginReq('@expo/plist');
+    const plist=plistModule.default ?? plistModule;
+    assert.equal(typeof plist.parse,'function');
     const infos=find(path.join(root,'ios'),'Info.plist').map(file=>plist.parse(fs.readFileSync(file,'utf8')));
     assert.ok(infos.some(info=>info.UIApplicationSceneManifest?.UISceneConfigurations?.UIWindowSceneSessionRoleApplication?.some(scene=>scene.UISceneDelegateClassName==='EXExpoAppSceneDelegate')));
     const delegates=find(path.join(root,'ios'),'AppDelegate.swift').map(file=>fs.readFileSync(file,'utf8'));
