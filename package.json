@@ -7,7 +7,7 @@
     "build": "node scripts/build-terminal.mjs && pnpm --filter @motivefx/site build",
     "build:terminal": "node scripts/build-terminal.mjs",
     "mobile:assets": "node scripts/generate-mobile-assets.mjs",
-    "mobile:prebuild": "node scripts/generate-mobile-assets.mjs && cd mobile && npm install && npx expo prebuild --platform android",
+    "mobile:prebuild": "node scripts/generate-mobile-assets.mjs && cd mobile && npm install && npx expo prebuild --platform android --template expo-template-bare-minimum@56.0.15",
     "db:generate": "pnpm --filter @motivefx/database db:generate",
     "db:push": "pnpm --filter @motivefx/database db:push"
   },
