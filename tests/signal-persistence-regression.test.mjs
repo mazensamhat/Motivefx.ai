@@ -299,6 +299,35 @@ test("durable signal persistence retries transient pool failures before seeding 
   assert.equal(outcomeUpserts[0].data[0].id, "signal-outcome:snapshot-retry:30:MARKET_OUTCOME_V4");
 });
 
+test("three concurrent 38-asset DNA batches retain one row per state and observation minute", async (t) => {
+  const persisted = new Map();
+  const attempts = [];
+  globalThis[harnessKey].prisma = {
+    marketDnaSnapshot: { createMany: async (args) => {
+      attempts.push(args);
+      await Promise.resolve();
+      assert.equal(args.skipDuplicates, true);
+      for (const row of args.data) if (!persisted.has(row.id)) persisted.set(row.id, row);
+    } },
+  };
+  const setNow = installMockDate(t, "2026-12-30T19:00:10.000Z");
+  const { persistDnaProfiles } = await loadDurableModule("dna-concurrent-38-assets");
+  const profiles = Array.from({ length: 38 }, (_, index) => ({
+    asset: `QA_${index}`, version: "QA_RECORDED_VERSION", primaryDrivers: ["QA"],
+    negativeSensitivities: [], currentRegime: "QA", confidence: 65, signal: 60,
+  }));
+  await Promise.all([persistDnaProfiles(profiles), persistDnaProfiles(profiles), persistDnaProfiles(profiles)]);
+  assert.equal(attempts.length, 3);
+  assert.equal(persisted.size, 38);
+  assert.equal(new Set([...persisted.values()].map(row => row.asset)).size, 38);
+  await persistDnaProfiles([{ ...profiles[0], signal: 61 }]);
+  assert.equal(persisted.size, 39);
+  setNow("2026-12-30T19:01:10.000Z");
+  await persistDnaProfiles(profiles);
+  assert.equal(persisted.size, 77);
+  assert.equal(profiles[0].signal, 60);
+});
+
 test("bulk MarketDNA retries are idempotent while fresh or changed profiles remain distinct", async (t) => {
   const writes = [];
   globalThis[harnessKey].prisma = {
