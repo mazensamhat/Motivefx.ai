@@ -63,8 +63,8 @@ jobs:
         run: npm ci --include=dev
       - name: Serverless write lifecycle regressions
         run: node --test scripts/serverless-write-lifecycle.test.cjs
-      - name: Shared-feed data quality and cache expiry regressions
-        run: node --test tests/no-added-cost-intelligence.test.mjs
+      - name: Shared-feed data quality and client telemetry regressions
+        run: node --test tests/no-added-cost-intelligence.test.mjs tests/client-error-telemetry.test.mjs
       - name: Saved data and confidence persistence regressions
         run: node --test tests/home-saved-data.test.mjs tests/intel-prefs-persistence.test.mjs tests/signal-confidence-persistence.test.mjs tests/outcome-lifecycle.test.mjs
       - name: Watch Agent cron invariants
