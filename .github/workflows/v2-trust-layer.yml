@@ -8,6 +8,11 @@ on:
       - 'web/src/styles/v2-trust.css'
       - 'apps/site/src/app/api/intel/track-record/**'
       - 'tests/v2-trust-layer.py'
+      - 'web/src/components/HistoricalReplay.tsx'
+      - 'web/src/lib/replayLink.ts'
+      - 'web/src/styles/historical-replay.css'
+      - 'tests/historical-replay-browser.py'
+      - 'tests/build-historical-replay-fixture.mjs'
       - '.github/workflows/v2-trust-layer.yml'
 permissions:
   contents: read
@@ -32,10 +37,13 @@ jobs:
       - run: pip install playwright==1.57.0
       - run: python -m playwright install --with-deps chromium
       - run: python tests/v2-trust-layer.py
+      - run: node tests/build-historical-replay-fixture.mjs && python tests/historical-replay-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: v2-trust-layer-evidence
-          path: test-results/v2-trust/
+          path: |
+            test-results/v2-trust/
+            test-results/historical-replay/
           retention-days: 7
           if-no-files-found: ignore

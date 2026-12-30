@@ -88,7 +88,7 @@ export function HistoricalReplay() {
         <label>From (UTC, inclusive)<input required type="datetime-local" step="0.001" value={from} onChange={e=>{clearLookup();setFrom(e.target.value);}}/></label>
         <label>To (UTC, exclusive)<input required type="datetime-local" step="0.001" value={to} onChange={e=>{clearLookup();setTo(e.target.value);}}/></label>
         <label className="history-instrument">Recorded identity filter (optional)<input maxLength={400} value={identity} onChange={e=>{clearLookup();setIdentity(e.target.value);}} placeholder="Stable source reference from a saved snapshot"/></label>
-        <label>Rows per page<select value={pageSize} onChange={e=>{clearLookup();setPageSize(e.target.value);}}><option>25</option><option>50</option><option>100</option></select></label>
+        <label>Rows per page<input type="number" min="1" max="100" step="1" value={pageSize} onChange={e=>{clearLookup();setPageSize(e.target.value);}}/></label>
         <button type="submit" className="btn">{busy?"Loading…":"Find recorded snapshots"}</button>
       </fieldset>
     </form>
