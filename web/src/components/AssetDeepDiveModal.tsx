@@ -47,7 +47,7 @@ export function AssetDeepDiveModal({ payload, module, onClose }: Props) {
   const [redirectError, setRedirectError] = useState<string | null>(null);
   const { getPlatformLabel, getPref, openDeeplink, openSetup } = usePlatformPrefs();
   const { inspectDetail } = useSignalDetail();
-  const { data: briefing } = useApi<HomeBriefing>("/home/briefing", 120_000);
+  const { data: briefing } = useApi<HomeBriefing>(payload ? "/home/briefing" : "", 120_000);
   const brand = MODULE_BRAND[module];
   const platformLabel = getPlatformLabel(module);
   const hasPlatform = Boolean(getPref(module)?.platformId);

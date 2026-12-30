@@ -81,7 +81,10 @@ def render(browser, width, mode, open_tools=True, entry_hash='', ready_selector=
     page.add_init_script('(' + STORAGE + ')();' + INIT + (f"window.__MOTIVEFX_NATIVE_PLATFORM__='{mode}';" if mode != 'web' else '') + '(' + FETCH + ')(' + json.dumps(RESP) + ');' + extra_init)
     page.goto('https://local.qa/terminal/'+entry_hash)
     # Legacy market tools now sit behind an explicit disclosure below Today.
-    page.wait_for_selector(ready_selector, timeout=5000)
+    try:
+        page.wait_for_selector(ready_selector, timeout=5000)
+    except Exception as exc:
+        raise AssertionError(f'Compiled fixture not ready: {ready_selector}; errors={errors}; text={page.locator("body").inner_text()[:2500]}') from exc
     if open_tools:
         page.locator('#research-market-tools > summary').click()
         page.wait_for_selector('.or-board', timeout=5000)

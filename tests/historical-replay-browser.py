@@ -37,8 +37,8 @@ with sync_playwright() as p:
   panel=page.locator('.historical-replay')
   page.get_by_role('combobox',name='Workspace theme').select_option(theme)
   panel.get_by_label('Exact recorded instrument',exact=True).fill(data['rows'][0]['symbol'])
-  panel.get_by_label('From (UTC, inclusive)',exact=True).fill('2026-10-14T00:00:00.000')
-  panel.get_by_label('To (UTC, exclusive)',exact=True).fill('2026-10-29T00:00:00.000')
+  panel.get_by_label('From (UTC, inclusive)',exact=True).fill('2026-10-14T00:00')
+  panel.get_by_label('To (UTC, exclusive)',exact=True).fill('2026-10-29T00:00')
   panel.get_by_label('Rows per page',exact=True).fill('2')
   panel.get_by_role('button',name='Find recorded snapshots',exact=True).click()
   expect(panel.get_by_text('2 identified snapshots loaded',exact=False)).to_be_visible()
@@ -80,7 +80,7 @@ with sync_playwright() as p:
   panel.get_by_role('button',name='Find recorded snapshots',exact=True).click()
   expect(panel.get_by_role('alert')).to_contain_text('No comparison was inferred')
   requests=page.evaluate('window.__qaRequests')
-  assert not any(path in requests for path in ['/api/home/briefing','/api/live-feed','/api/module-usage'])
+  assert not any(path in requests for path in ['/api/home/briefing','/api/live-feed','/api/module-usage']),requests
   assert page.evaluate("window.__historyReads.every(r=>r.method==='GET')")
   assert not errors,errors
   cases.append(dict(width=width,theme=theme,plusFive=True,trueZero=True,reversedUnknown=True,incompatibleUnknown=True,missingEvidence=True,futureTiming=True,bookmarkedReload=True,pagination=True,timeoutUnknown=True,liveFeedsAndUsageSkipped=True))
@@ -88,3 +88,4 @@ with sync_playwright() as p:
  browser.close()
 (OUT/'report.json').write_text(json.dumps({'data':data['note'],'cases':cases,'productionSignedInAcceptance':False},indent=2))
 print(f'PASS: {len(cases)} compiled historical replay scenarios. Isolated fixtures only; real preview sign-in remains separate.')
+

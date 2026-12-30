@@ -68,14 +68,14 @@ export function HistoricalReplay() {
       setRows(old=>more?[...new Map([...old,...result.snapshots].map(s=>[s.id,s])).values()]:result.snapshots);
       setLookup(query);setNext(result.nextCursor);setScanned(old=>more?old+result.scanned:result.scanned);setPages(old=>more?old+1:1);setCoverage(result.limitation);
       if(!more){setBeforeId("");setAfterId("");}
-    }catch(e){setError(e instanceof Error?e.message:"Historical lookup unavailable. No change was inferred.");if(!more){setRows([]);setLookup(null);setNext(null);}}
+    }catch(e){setError(`No comparison was inferred. ${e instanceof Error?e.message:"Historical lookup unavailable."}`);if(!more){setRows([]);setLookup(null);setNext(null);}}
     finally{setBusy(false);}
   }
   async function compare(){
     if(!lookup||!beforeId||!afterId)return;
     setBusy(true);setError(null);setComparison(null);
     try{const result=await apiGet<{comparison:Comparison;retrievedAt:string}>(`/intel/replay?${lookup}&beforeId=${encodeURIComponent(beforeId)}&afterId=${encodeURIComponent(afterId)}`);setComparison(result.comparison);setRetrievedAt(result.retrievedAt);}
-    catch(e){setError(e instanceof Error?e.message:"Comparison unavailable. No zero change was inferred.");}
+    catch(e){setError(`No comparison was inferred. ${e instanceof Error?e.message:"Comparison unavailable."}`);}
     finally{setBusy(false);}
   }
   return <section className="historical-replay" aria-labelledby="historical-replay-heading">
@@ -99,8 +99,8 @@ export function HistoricalReplay() {
       <p>{rows.length} identified snapshots loaded · {scanned} rows scanned · {pages}/{MAX_PAGES} pages. {coverage}</p>
       {!rows.length&&<p>No identified records in this page. {next?"Try the next page or narrow the range.":"Check the exact instrument, identity and UTC bounds; missing records are not a zero change."}</p>}
       {rows.length>0&&<div className="history-selection">
-        <label>Earlier snapshot<select disabled={busy} value={beforeId} onChange={e=>{setBeforeId(e.target.value);setComparison(null);}}><option value="">Select recorded snapshot</option>{rows.map(row=><option key={row.id} value={row.id}>{utc(row.recordedAt)} · {number(row.score)} · {row.engineVersion??"Unknown version"}</option>)}</select></label>
-        <label>Later snapshot<select disabled={busy} value={afterId} onChange={e=>{setAfterId(e.target.value);setComparison(null);}}><option value="">Select recorded snapshot</option>{rows.map(row=><option key={row.id} value={row.id}>{utc(row.recordedAt)} · {number(row.score)} · {row.engineVersion??"Unknown version"}</option>)}</select></label>
+        <label>Earlier snapshot<select aria-label="Earlier snapshot" disabled={busy} value={beforeId} onChange={e=>{setBeforeId(e.target.value);setComparison(null);}}><option value="">Select recorded snapshot</option>{rows.map(row=><option key={row.id} value={row.id}>{utc(row.recordedAt)} · {number(row.score)} · {row.engineVersion??"Unknown version"}</option>)}</select></label>
+        <label>Later snapshot<select aria-label="Later snapshot" disabled={busy} value={afterId} onChange={e=>{setAfterId(e.target.value);setComparison(null);}}><option value="">Select recorded snapshot</option>{rows.map(row=><option key={row.id} value={row.id}>{utc(row.recordedAt)} · {number(row.score)} · {row.engineVersion??"Unknown version"}</option>)}</select></label>
         <button type="button" className="btn" disabled={busy||!beforeId||!afterId} onClick={()=>void compare()}>Compare recorded snapshots</button>
       </div>}
       {next&&<button type="button" className="btn" disabled={busy||pages>=MAX_PAGES} onClick={()=>void load(true)}>Load next page</button>}
