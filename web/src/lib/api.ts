@@ -111,7 +111,8 @@ async function fetchWithAuth(input: string, init: RequestInit, retry = true): Pr
       const ok = await refreshAccessToken();
       if (ok) {
         const headers = { ...(init.headers as Record<string, string>), ...buildHeaders() };
-        return fetch(input, { ...init, headers, signal: AbortSignal.timeout(25_000) });
+        // Await the retry inside this catch/deadline, including on older WebViews.
+        return await fetch(input, { ...init, headers, signal: ctrl.signal });
       }
       clearSession();
     }
@@ -129,6 +130,7 @@ async function fetchWithAuth(input: string, init: RequestInit, retry = true): Pr
       surface: "terminal.network",
       errorName: e instanceof Error ? e.name : "FetchError",
       message: "Terminal request failed before a response was received",
+      stack: e instanceof Error ? e.stack : undefined,
     });
     throw e;
   } finally {
