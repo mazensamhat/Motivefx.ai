@@ -84,6 +84,25 @@ function signal(symbol, motiveSignal, recordedAt, extras = {}) {
   };
 }
 
+test("unreadable saved holdings cannot become empty portfolio or relevance results", async () => {
+  for (const raw of ["not-json", "null", "{}", "[null]", "[42]", '[{"symbol":3}]', '[{"symbol":"  "}]']) {
+    for (const read of [buildPortfolioIntelligence, buildDiscovery, buildMarketClose]) {
+      resetState();
+      testState.portfolios = [{ module: "trades", holdingsJson: raw }];
+      await assert.rejects(read("qa"), /Saved portfolio data is unavailable/);
+      assert.equal(testState.portfolios[0].holdingsJson, raw);
+    }
+  }
+});
+
+test("a confirmed empty stored array still produces a genuine zero tracked count", async () => {
+  resetState();
+  testState.portfolios = [{ module: "trades", holdingsJson: "[]" }];
+  const result = await buildPortfolioIntelligence("qa");
+  assert.equal(result.totalTracked, 0);
+  assert.deepEqual(result.assets, []);
+});
+
 test("legacy factor-count confidence is not presented as evidence confidence", async () => {
   resetState();
   testState.portfolios = [{module: "crypto", holdingsJson: '[{"symbol":"USDT","amount":1}]'}];
@@ -139,6 +158,9 @@ test("portfolio intelligence enriches holdings without counting simulated or set
   ];
   testState.watchlist = [{ symbol: "AAPL" }, { symbol: "BTC" }];
 
+  await assert.rejects(buildPortfolioIntelligence("user-1"), /Saved portfolio data is unavailable/);
+  // Retry with a successful stored-data read; no malformed row may be silently dropped.
+  testState.portfolios.pop();
   const dashboard = await buildPortfolioIntelligence("user-1");
 
   assert.equal(dashboard.holdingsCount, 2);
