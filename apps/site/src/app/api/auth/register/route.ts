@@ -8,8 +8,8 @@ import { createSessionPair, mobileSessionPayload } from "@/lib/session";
 const schema = z.object({
   email: z.string().email(),
   password: z.string().min(8, "Password must be at least 8 characters."),
-  acceptTerms: z.literal(true, { errorMap: () => ({ message: "You must accept the terms." }) }),
-  acceptPrivacy: z.literal(true, { errorMap: () => ({ message: "You must accept the privacy policy." }) }),
+  acceptTerms: z.literal(true, { error: "You must accept the terms." }),
+  acceptPrivacy: z.literal(true, { error: "You must accept the privacy policy." }),
 });
 
 function normalizeRegisterBody(body: Record<string, unknown>) {
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
 
     const parsed = schema.safeParse(normalizeRegisterBody(raw as Record<string, unknown>));
     if (!parsed.success) {
-      return badRequest(parsed.error.errors[0]?.message ?? "Invalid input.");
+      return badRequest(parsed.error.issues[0]?.message ?? "Invalid input.");
     }
 
     const email = parsed.data.email.trim().toLowerCase();
