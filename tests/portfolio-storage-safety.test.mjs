@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 
-const state = { row: null, rows: [], unavailable: false, saved: 0, strict: false, upserts: [] };
+const state = { row: null, rows: [], unavailable: false, saved: 0, strict: false, upserts: [], prefs: {} };
 const db = {
   userPortfolio: {
     findUnique: async () => state.row,
@@ -20,9 +20,9 @@ globalThis.__portfolioSafetyPrefs = {
   getIntelPrefs: async (_id, options = {}) => {
     state.strict = options.strict === true;
     if (state.unavailable) throw new Error("preference read timed out");
-    return {};
+    return state.prefs;
   },
-  saveIntelPrefs: async () => { state.saved++; },
+  saveIntelPrefs: async (_id, prefs) => { state.saved++; state.prefs = prefs; },
 };
 
 let source = await readFile(new URL("../apps/site/src/lib/terminal/portfolio.ts", import.meta.url), "utf8");
@@ -40,6 +40,7 @@ function reset() {
   state.saved = 0;
   state.strict = false;
   state.upserts = [];
+  state.prefs = {};
 }
 
 test("absent portfolio is legitimately empty; stored array is preserved", async () => {
@@ -72,12 +73,71 @@ test("portfolio book defaults must not be saved when prefs are unavailable", asy
   assert.equal(state.saved, 0);
 });
 
-test("portfolio book writes never overwrite unreadable stored holdings", async () => {
+function seedBooks() {
+  state.prefs = {
+    portfolioBooks: {
+      crypto: {
+        activeId: "primary",
+        books: [
+          { id: "primary", name: "Primary", holdings: [{ symbol: "BTC", amount: 1 }], updatedAt: "2026-10-20T00:00:00.000Z" },
+          { id: "secondary", name: "Secondary", holdings: [{ symbol: "ETH", amount: 2 }], updatedAt: "2026-10-20T00:00:00.000Z" },
+        ],
+      },
+    },
+    interests: ["semiconductors"],
+  };
+}
+
+const bookActions = {
+  create: () => createPortfolioBook("u", "crypto", "Growth"),
+  switch: () => switchPortfolioBook("u", "crypto", "secondary"),
+  sameBook: () => switchPortfolioBook("u", "crypto", "primary"),
+};
+
+for (const [name, action] of Object.entries(bookActions)) {
+  test(`${name} never overwrites unreadable holdings or existing books`, async () => {
+    for (const raw of ["not-json", "{}", "null", '"empty"']) {
+      reset();
+      seedBooks();
+      state.row = { holdingsJson: raw };
+      const original = structuredClone({ row: state.row, prefs: state.prefs });
+      await assert.rejects(action(), /Saved portfolio is unavailable/);
+      assert.equal(state.saved, 0);
+      assert.deepEqual(state.upserts, []);
+      assert.deepEqual({ row: state.row, prefs: state.prefs }, original);
+    }
+  });
+
+  test(`${name} never writes when preferences cannot be read`, async () => {
+    reset();
+    seedBooks();
+    state.row = { holdingsJson: '[{"symbol":"BTC","amount":3}]' };
+    state.unavailable = true;
+    const original = structuredClone({ row: state.row, prefs: state.prefs });
+    await assert.rejects(action(), /preference read timed out/);
+    assert.equal(state.strict, true);
+    assert.equal(state.saved, 0);
+    assert.deepEqual(state.upserts, []);
+    assert.deepEqual({ row: state.row, prefs: state.prefs }, original);
+  });
+}
+
+test("valid book creation and switching still write and preserve the previous ledger", async () => {
   reset();
-  state.row = { holdingsJson: "not-json" };
-  await assert.rejects(createPortfolioBook("u", "crypto", "Growth"), /Saved portfolio is unavailable/);
-  await assert.rejects(switchPortfolioBook("u", "crypto", "primary"), /Saved portfolio is unavailable/);
-  assert.equal(state.saved, 0);
-  assert.deepEqual(state.upserts, []);
-  assert.deepEqual(state.row, { holdingsJson: "not-json" });
+  seedBooks();
+  const current = [{ symbol: "BTC", amount: 3 }];
+  state.row = { holdingsJson: JSON.stringify(current) };
+  const created = await createPortfolioBook("u", "crypto", "Growth");
+  assert.equal(created.books.length, 3);
+  assert.equal(created.books.at(-1).name, "Growth");
+  assert.deepEqual(created.books[0].holdings, current);
+  assert.equal(state.saved, 1);
+  assert.equal(state.upserts.length, 1);
+  assert.deepEqual(JSON.parse(state.row.holdingsJson), []);
+  const switched = await switchPortfolioBook("u", "crypto", "secondary");
+  assert.equal(switched.activeId, "secondary");
+  assert.equal(state.saved, 2);
+  assert.equal(state.upserts.length, 2);
+  assert.deepEqual(JSON.parse(state.row.holdingsJson), [{ symbol: "ETH", amount: 2 }]);
+  assert.deepEqual(state.prefs.interests, ["semiconductors"]);
 });
