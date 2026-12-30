@@ -6,15 +6,15 @@ import vm from 'node:vm';
 
 const raw=await readFile(new URL('../web/src/lib/api.ts',import.meta.url),'utf8');
 const source=stripTypeScriptTypes(raw.replace(/^import .*clientTelemetry.*;\r?\n/m,'').replaceAll('import.meta.env.BASE_URL','"/"')).replace(/^export /gm,'');
-function fixture(retry){
+function fixture(retry,firstResponse=()=>new Response('{}',{status:401})){
  const values=new Map([['motivefx_access_token','qa-old'],['motivefx_refresh_token','qa-refresh'],['motivefx_auth_user_id','qa']]);
  const calls=[],events=[],timers=new Map();let timerId=0;
  const localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
  const globals={Error,TypeError,AbortController,AbortSignal:{},Response,URL,URLSearchParams,localStorage,reportClientError:e=>events.push(e),
   setTimeout:(fn,ms)=>{const id=++timerId;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id),
-  fetch:async(path,init)=>{calls.push({path,init});if(calls.length===1)return new Response('{}',{status:401});if(calls.length===2)return Response.json({accessToken:'qa-new',refreshToken:'qa-next'});return retry({path,init,timers,calls});}};
- vm.runInNewContext(source+'; globalThis.get=apiGet;',globals);
- return {get:globals.get,calls,events,timers,values};
+  fetch:async(path,init)=>{calls.push({path,init});if(calls.length===1)return firstResponse();if(calls.length===2)return Response.json({accessToken:'qa-new',refreshToken:'qa-next'});return retry({path,init,timers,calls});}};
+ vm.runInNewContext(source+'; globalThis.get=apiGet; globalThis.post=apiPost;',globals);
+ return {get:globals.get,post:globals.post,calls,events,timers,values};
 }
 test('401 refresh retry works without AbortSignal.timeout and keeps one deadline',async()=>{
  const f=fixture(({init,timers,calls})=>{assert.equal(init.signal,calls[0].init.signal);assert.equal(timers.size,1);assert.equal([...timers.values()][0].ms,25000);return Response.json({ok:true});});
@@ -34,4 +34,22 @@ test('the existing deadline also bounds the retry and yields a recoverable timeo
 test('a second 401 does not create another refresh or request loop',async()=>{
  const f=fixture(()=>new Response('{}',{status:401}));await assert.rejects(f.get('/home/briefing'));
  assert.equal(f.calls.length,3);assert.equal(f.timers.size,0);assert.equal(f.events.length,0);
+});
+for(const status of [400,403,429,500,503]){
+ test(`JSON null HTTP ${status} preserves the recoverable HTTP error without a TypeError`,async()=>{
+  const f=fixture(null,()=>Response.json(null,{status}));
+  await assert.rejects(f.get('/home/briefing'),e=>e.name==='Error'&&e.message===(status>=500?'Still loading — try again in a moment.':`Request failed: ${status}`));
+  assert.equal(f.calls.length,1);assert.equal(f.timers.size,0);assert.ok(f.events.every(e=>e.surface!=='terminal.network'));
+ });
+}
+test('non-object and malformed error bodies use the existing status fallback',async()=>{
+ for(const body of ['[]','42','true','"unavailable"','not json']){
+  const f=fixture(null,()=>new Response(body,{status:503}));await assert.rejects(f.post('/qa-fixture',{}),/Still loading/);assert.equal(f.calls.length,1);
+ }
+});
+test('nested error messages redact pool internals and ignore non-string messages',async()=>{
+ for(const detail of [{message:'P2024 connection pool timed out'},{message:{private:'not an error message'}}]){
+  const f=fixture(null,()=>Response.json({detail},{status:503}));await assert.rejects(f.get('/home/briefing'),e=>e.message==='Still loading — try again in a moment.');
+ }
+ const f=fixture(null,()=>Response.json({detail:{message:'Choose an ordered UTC range.'}},{status:400}));await assert.rejects(f.get('/home/briefing'),/Choose an ordered UTC range/);
 });
