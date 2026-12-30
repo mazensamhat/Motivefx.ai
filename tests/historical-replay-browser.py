@@ -11,7 +11,7 @@ spec=importlib.util.spec_from_file_location('replay_ui_fixture',ROOT/'tests/resp
 r=importlib.util.module_from_spec(spec);spec.loader.exec_module(r)
 data=json.loads((ROOT/'test-results/historical-replay-browser-fixture.json').read_text())
 OUT=ROOT/'test-results/historical-replay';OUT.mkdir(parents=True,exist_ok=True)
-r.RESP['/api/auth/me']['user']['intelligenceTier']='pro'
+r.RESP['/api/auth/me']['user']['intelligenceTier']='ultra'
 r.RESP['/api/intel/track-record']=dict(generatedAt='2026-12-30T00:00:00Z',snapshotCount=3,pendingOutcomes=0,resolvedOutcomes=0,minimumResolvedForScore=30,readiness='COLLECTING_OUTCOMES',score=None,note='Isolated UI fixture totals, not production statistics.',calibration=dict(evaluated=0,buckets=[]),recentOutcomes=[],replay=[])
 WRAP="""(data)=>{
  const original=window.fetch;window.__historyReads=[];window.__historyScenario='recorded';
