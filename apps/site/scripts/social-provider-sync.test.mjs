@@ -81,6 +81,18 @@ test('provider denial preserves earlier observations and records no secret respo
   assert.equal(state.credentialUpdates[0].data.lastSyncAt,undefined);
 });
 
+test('partial refresh adds newly observed metric provenance while retaining earlier omitted observations',async t=>{
+  const facebook={...connected,id:'facebook-motivefx-ai',platform:'Facebook'};
+  const state=setup(t,[facebook],new Response(JSON.stringify({id:'42',followers_count:8})),{rawJson:JSON.stringify({availableMetrics:['postsCount']})});
+  const result=await syncSocialProviders();
+  assert.equal(result.synced,1);assert.equal(state.writes.length,1);
+  const write=state.writes[0];
+  assert.equal(write.update.followers,8);
+  assert.equal(write.update.postsCount,undefined);
+  assert.equal(write.update.impressions,undefined);
+  assert.deepEqual(JSON.parse(write.update.rawJson).availableMetrics,['postsCount','followers']);
+});
+
 test('an account mismatch cannot overwrite a connected company channel',async t=>{
   const state=setup(t,[connected],new Response(JSON.stringify({id:'99',followers_count:999})));
   const result=await syncSocialProviders();assert.equal(result.synced,0);assert.equal(state.writes.length,0);

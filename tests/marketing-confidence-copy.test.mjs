@@ -61,6 +61,15 @@ test("public marketing copy frames scores as illustrative confluence, not calibr
   assert.match(moduleCopy, /not a model confidence value or calibrated outcome probability/);
   assert.doesNotMatch(radarBoard, />\s*Probability\s*</);
   assert.match(radarBoard, /Signal score/);
+  assert.match(radarBoard, /Highest Illustrative Confidence/);
+  assert.match(radarBoard, /\{stats\.highest\}\/100/);
+  assert.match(radarBoard, /\{card\.confidence\}\/100/);
+  assert.match(signalEngine, /\{SIGNAL_FEED_DEMO\.confidence\}\/100/);
+  assert.match(signalEngine, /Demo confluence score, not a calibrated outcome probability/);
+  assert.match(moduleCopy, /Motive Signal confluence scores/);
+  assert.doesNotMatch(radarPage, /<li>Time horizon and confidence<\/li>/);
+  assert.doesNotMatch(radarBoard, /Highest Confidence|blends probability and corroboration/);
+  assert.doesNotMatch(signalEngine, /Confidence Ranking/);
 
   for (const [name, source] of Object.entries({
     radarBoard,
