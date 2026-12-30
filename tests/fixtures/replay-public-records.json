@@ -1,0 +1,362 @@
+{
+  "note": "Whitelisted public SignalSnapshot records verified read-only on 2026-12-30. Weights, contributions and raw private data omitted. These are stored model observations, not upstream source events or proof of immutable/as-of history.",
+  "rows": [
+    {
+      "id": "cmv8qi9jj000jk106hzd8y0de",
+      "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+      "motiveSignal": 63,
+      "confidence": 65,
+      "stance": "Mild Constructive",
+      "engineVersion": "MOTIVE_SIGNAL_V4_4_SOURCE_QUALITY",
+      "recordedAt": "2026-10-14T23:21:51.408Z",
+      "factors": [
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-desk",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Desk signal strength",
+            "score": 71,
+            "factor": "desk"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-14T23:21:53.678Z",
+          "observedAt": "2026-10-14T23:21:52.369Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-diversity",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Independent source coverage",
+            "score": 50,
+            "factor": "diversity"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-14T23:21:53.678Z",
+          "observedAt": "2026-10-14T23:21:52.369Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-risk",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Risk adjustment",
+            "score": 55,
+            "factor": "risk"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-14T23:21:53.678Z",
+          "observedAt": "2026-10-14T23:21:52.369Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-module",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Module flow",
+            "score": 67,
+            "factor": "module"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-14T23:21:53.678Z",
+          "observedAt": "2026-10-14T23:21:52.369Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-sentiment",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Narrative",
+            "score": 50,
+            "factor": "sentiment"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-14T23:21:53.678Z",
+          "observedAt": "2026-10-14T23:21:52.369Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-freshness",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Observation freshness",
+            "score": 80,
+            "factor": "freshness"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-14T23:21:53.678Z",
+          "observedAt": "2026-10-14T23:21:52.369Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        }
+      ]
+    },
+    {
+      "id": "cmvhboylp000il708pfg7nq3n",
+      "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+      "motiveSignal": 68,
+      "confidence": 65,
+      "stance": "Mild Constructive",
+      "engineVersion": "MOTIVE_SIGNAL_V4_4_SOURCE_QUALITY",
+      "recordedAt": "2026-10-20T23:37:06.910Z",
+      "factors": [
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-desk",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Desk signal strength",
+            "score": 85,
+            "factor": "desk"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-20T23:37:07.882Z",
+          "observedAt": "2026-10-20T23:37:06.910Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-diversity",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Independent source coverage",
+            "score": 50,
+            "factor": "diversity"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-20T23:37:07.882Z",
+          "observedAt": "2026-10-20T23:37:06.910Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-risk",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Risk adjustment",
+            "score": 55,
+            "factor": "risk"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-20T23:37:07.882Z",
+          "observedAt": "2026-10-20T23:37:06.910Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-module",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Module flow",
+            "score": 67,
+            "factor": "module"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-20T23:37:07.882Z",
+          "observedAt": "2026-10-20T23:37:06.910Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-sentiment",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Narrative",
+            "score": 50,
+            "factor": "sentiment"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-20T23:37:07.882Z",
+          "observedAt": "2026-10-20T23:37:06.910Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-freshness",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Observation freshness",
+            "score": 80,
+            "factor": "freshness"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-20T23:37:07.882Z",
+          "observedAt": "2026-10-20T23:37:06.910Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        }
+      ]
+    },
+    {
+      "id": "cmvs5s65n0003l208jhimvh37",
+      "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+      "motiveSignal": 68,
+      "confidence": 65,
+      "stance": "Mild Constructive",
+      "engineVersion": "MOTIVE_SIGNAL_V4_4_SOURCE_QUALITY",
+      "recordedAt": "2026-10-28T13:37:06.898Z",
+      "factors": [
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-desk",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Desk signal strength",
+            "score": 85,
+            "factor": "desk"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-28T13:37:07.880Z",
+          "observedAt": "2026-10-28T13:37:06.898Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-diversity",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Independent source coverage",
+            "score": 50,
+            "factor": "diversity"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-28T13:37:07.880Z",
+          "observedAt": "2026-10-28T13:37:06.898Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-risk",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Risk adjustment",
+            "score": 55,
+            "factor": "risk"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-28T13:37:07.880Z",
+          "observedAt": "2026-10-28T13:37:06.898Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-module",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Module flow",
+            "score": 67,
+            "factor": "module"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-28T13:37:07.880Z",
+          "observedAt": "2026-10-28T13:37:06.898Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-sentiment",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Narrative",
+            "score": 50,
+            "factor": "sentiment"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-28T13:37:07.880Z",
+          "observedAt": "2026-10-28T13:37:06.898Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        },
+        {
+          "id": "opp-pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031-freshness",
+          "group": "MARKET_PRICE",
+          "value": {
+            "label": "Observation freshness",
+            "score": 80,
+            "factor": "freshness"
+          },
+          "market": "predictions",
+          "symbol": "WILL THERE BE NO CHANGE IN FED INTEREST RATES AFTER THE OCTOBER 2026 MEETING?",
+          "derived": true,
+          "provider": "motive-signal-engine",
+          "fetchedAt": "2026-10-28T13:37:07.880Z",
+          "observedAt": "2026-10-28T13:37:06.898Z",
+          "simulation": false,
+          "sourceType": "MODEL",
+          "sourceReference": "pred-will-there-be-no-change-in-fed-interest-rates-after-the-october-2026-meeting-20260617190324031"
+        }
+      ]
+    }
+  ]
+}

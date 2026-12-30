@@ -25,8 +25,8 @@ function writeStored(data: Record<string, string[]>) {
   localStorage.setItem(PULSE_KEY, JSON.stringify(data));
 }
 
-export function useModulePulse(activeTab: TabId) {
-  const { data } = useApi<HomeBriefing>("/home/briefing", 60_000);
+export function useModulePulse(activeTab: TabId, enabled = true) {
+  const { data } = useApi<HomeBriefing>(enabled ? "/home/briefing" : "", 60_000);
   const [badges, setBadges] = useState<Record<string, number>>({});
 
   useEffect(() => {

@@ -3,6 +3,7 @@ import { BellRing, ChevronDown, ChevronUp, History, Plus, RefreshCw, RotateCcw, 
 import type { HomeBriefing, IntelAlert } from "../types";
 import { apiGet, apiPut } from "../lib/api";
 import { useIntelAlerts } from "../hooks/useIntelAlerts";
+import { HistoricalReplay } from "./HistoricalReplay";
 
 type ReplayEvidence={provider:string|null;group:string|null;observedAt:string|null;confidence:number|null};
 type ReplayOutcome={id:string;claim:string;horizonDays:number;predictedScore:number|null;predictedConf:number|null;entryPrice:number|null;outcomePrice:number|null;realizedReturnPct:number|null;evaluatorVersion:string;outcome:string;evaluatedAt:string|null;notes:string|null};
@@ -23,7 +24,8 @@ export function MotiveTrackRecord(){
       <p className="v2-trust-note">{data.note}</p>
       {data.validation && <details className="v2-trust-note"><summary>Outcome coverage · {data.validation.distinctAssetDays} distinct asset/day/horizon samples · {data.validation.uniqueSymbols} assets</summary><p>{data.validation.purgedTrainingSamples} completed earlier samples · {data.validation.holdoutSamples} later holdout samples.</p><p>{data.validation.note}</p></details>}
       {(data.calibration?.evaluated??0)>0&&<div className="v2-calibration"><h3>Calibration by evidence-confidence bucket</h3><div>{(data.calibration?.buckets??[]).map((b)=><span key={b.bucket} className={b.warning?"is-warning":""}><b>{b.bucket}</b><em>{b.sampleSize} samples</em><strong>{b.observedReliability==null?"—":b.observedReliability+"%"}</strong></span>)}</div><p>These are observed historical outcomes. Forecast probability remains unavailable without a validated calibration model.</p></div>}
-      <div className="v2-replay-head"><RotateCcw size={16}/><div><strong>Signal Replay</strong><span>Open a symbol to see what Motive recorded then, the evidence available at that time, how the signal changed, and any resolved outcome.</span></div></div>
+      <HistoricalReplay/>
+      <div className="v2-replay-head"><RotateCcw size={16}/><div><strong>Recent Signal Replay</strong><span>Open a symbol to see stored observations, recorded evidence metadata, score changes and resolved outcomes. Original as-of evidence completeness is not established.</span></div></div>
       {data.replayCoverage&&<p className="v2-trust-note">{data.replayCoverage.note}</p>}
       <div className="v2-replay-grid">{data.replay.slice(0,12).map((row)=><article key={`${row.market??"unknown"}:${row.symbol}`} className="v2-replay-card">
         <button type="button" className="v2-replay-toggle" onClick={()=>setExpanded(expanded===`${row.market??"unknown"}:${row.symbol}`?null:`${row.market??"unknown"}:${row.symbol}`)} aria-expanded={expanded===`${row.market??"unknown"}:${row.symbol}`}>

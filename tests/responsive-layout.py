@@ -60,7 +60,7 @@ JS = next((DIST / 'assets').glob('index-*.js')).read_text()
 LOGO = 'data:image/png;base64,' + base64.b64encode((DIST / 'brand/motivefx-logo.png').read_bytes()).decode()
 
 
-def render(browser, width, mode, open_tools=True, entry_hash=''):
+def render(browser, width, mode, open_tools=True, entry_hash='', ready_selector='.research-shell', extra_init=''):
     ctx = browser.new_context(viewport={'width':width, 'height':960}, is_mobile=width<900, has_touch=True, reduced_motion='reduce')
     def serve_compiled(route):
         url = urlparse(route.request.url)
@@ -78,10 +78,13 @@ def render(browser, width, mode, open_tools=True, entry_hash=''):
     page = ctx.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.add_init_script('(' + STORAGE + ')();' + INIT + (f"window.__MOTIVEFX_NATIVE_PLATFORM__='{mode}';" if mode != 'web' else '') + '(' + FETCH + ')(' + json.dumps(RESP) + ');')
+    page.add_init_script('(' + STORAGE + ')();' + INIT + (f"window.__MOTIVEFX_NATIVE_PLATFORM__='{mode}';" if mode != 'web' else '') + '(' + FETCH + ')(' + json.dumps(RESP) + ');' + extra_init)
     page.goto('https://local.qa/terminal/'+entry_hash)
     # Legacy market tools now sit behind an explicit disclosure below Today.
-    page.wait_for_selector('.research-shell', timeout=5000)
+    try:
+        page.wait_for_selector(ready_selector, timeout=5000)
+    except Exception as exc:
+        raise AssertionError(f'Compiled fixture not ready: {ready_selector}; errors={errors}; text={page.locator("body").inner_text()[:2500]}') from exc
     if open_tools:
         page.locator('#research-market-tools > summary').click()
         page.wait_for_selector('.or-board', timeout=5000)
