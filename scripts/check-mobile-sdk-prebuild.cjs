@@ -18,12 +18,8 @@ for(const name of files){
   fs.copyFileSync(path.join(repo,name),target);
 }
 fs.symlinkSync(path.join(installedMobile,'node_modules'),path.join(root,'node_modules'),process.platform==='win32'?'junction':'dir');
-// Disposable native-generation metadata, never an account, credential or store submission.
-fs.writeFileSync(path.join(root,'app.json'),JSON.stringify({expo:{
-  name:'MotiveFXSDKCheck',slug:'motivefx-sdk-check',version:'1.0.1',scheme:'motivefx',
-  ios:{bundleIdentifier:'ai.motivefx.app',buildNumber:'23'},
-  android:{package:'com.motivefx.app',versionCode:2},
-}},null,2));
+// Use the tracked app metadata in this disposable directory; never submit or sign it.
+assert.ok(fs.existsSync(path.join(root,'app.json')));
 if(process.argv.includes('--prepare-only')){
   console.log(JSON.stringify({projectRoot:root}));
 }else{

@@ -45,3 +45,15 @@ test('SDK config enables the supported iOS scene lifecycle and omits the obsolet
   const properties=config.plugins.find(p=>Array.isArray(p)&&p[0]==='expo-build-properties');
   assert.equal(properties[1].ios.enableSceneSupport,true);
 });
+
+test('SDK config migrates legacy splash assets without overriding an explicit modern plugin',()=>{
+  const configure=req('./app.config.js');
+  const splash={image:'./assets/splash-icon.png',backgroundColor:'#0c1118',resizeMode:'contain'};
+  const migrated=configure({config:{name:'Fixture',slug:'fixture',splash}});
+  assert.equal(Object.hasOwn(migrated,'splash'),false);
+  assert.deepEqual(migrated.plugins.find(p=>Array.isArray(p)&&p[0]==='expo-splash-screen')[1],splash);
+  const explicit=['expo-splash-screen',{image:'./assets/icon.png'}];
+  const existing=configure({config:{name:'Fixture',slug:'fixture',splash,plugins:[explicit]}});
+  assert.equal(existing.plugins.filter(p=>Array.isArray(p)&&p[0]==='expo-splash-screen').length,1);
+  assert.equal(existing.plugins.find(p=>Array.isArray(p)&&p[0]==='expo-splash-screen'),explicit);
+});
