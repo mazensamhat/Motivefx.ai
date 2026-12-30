@@ -65,6 +65,8 @@ jobs:
         run: node --test scripts/serverless-write-lifecycle.test.cjs
       - name: Shared-feed data quality and client telemetry regressions
         run: node --test tests/no-added-cost-intelligence.test.mjs tests/client-error-telemetry.test.mjs
+      - name: Live-feed and crypto proxy copy regressions
+        run: node --test tests/live-feed-route.test.mjs tests/crypto-volume-proxy-copy.test.mjs
       - name: Marketing claims and social observation regressions
         run: node --test tests/marketing-confidence-copy.test.mjs tests/opportunity-radar-page-copy.test.mjs tests/social-performance-api.test.mjs apps/site/scripts/social-provider-sync.test.mjs
       - name: Saved data and confidence persistence regressions
