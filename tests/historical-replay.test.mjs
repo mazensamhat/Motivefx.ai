@@ -52,6 +52,8 @@ test('unknown scores, factor/timing gaps, duplicates and legacy confidence never
   assert.equal(model.compareSnapshots(duplicate,rows[1]).factors.find(f=>f.key==='desk').delta,null);
   const unknown=changeFactors(rows[0],fs=>fs.map(f=>({...f,simulation:undefined})));
   assert.ok(model.compareSnapshots(unknown,rows[1]).factors.every(f=>f.delta===null));
+  assert.equal(model.compareSnapshots(unknown,rows[1]).delta,null);
+  assert.equal(model.compareSnapshots(changeFactors(rows[0],fs=>fs.map(f=>({...f,simulation:true}))),rows[1]).delta,null);
   const oversized=changeFactors(rows[1],fs=>fs.map(f=>({...f,sourceReference:'x'.repeat(401)})));
   assert.equal(model.compareSnapshots(rows[0],oversized).delta,null);
   assert.equal(model.compareSnapshots({...rows[0],engineVersion:'X'.repeat(241)},{...rows[1],engineVersion:'X'.repeat(241)}).delta,null);

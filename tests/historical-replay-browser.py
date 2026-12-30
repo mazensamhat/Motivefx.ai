@@ -69,6 +69,8 @@ with sync_playwright() as p:
   panel.get_by_role('button',name='Compare recorded snapshots',exact=True).click()
   expect(panel.get_by_role('heading',name='Stored score change: Unknown',exact=True)).to_be_visible()
   assert 'strictly ordered' in panel.inner_text()
+  panel.get_by_label('Earlier snapshot',exact=True).select_option(first)
+  panel.get_by_label('Later snapshot',exact=True).select_option(second)
   for scenario,expected in [('incompatible','Model versions must match'),('missing','Original factor evidence unavailable')]:
    page.evaluate('(mode)=>window.__historyScenario=mode',scenario)
    panel.get_by_role('button',name='Compare recorded snapshots',exact=True).click()

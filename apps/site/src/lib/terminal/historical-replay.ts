@@ -82,6 +82,7 @@ export function compareSnapshots(before: StoredReplayRow, after: StoredReplayRow
   if (!a.engineVersion || a.engineVersion !== b.engineVersion) reasons.push("Model versions must match.");
   if (!(before.recordedAt.getTime() < after.recordedAt.getTime())) reasons.push("Choose two strictly ordered snapshots: earlier first, later second.");
   if (after.recordedAt.getTime() > now || before.recordedAt.getTime() > now) reasons.push("Future recorded timestamps cannot establish a historical comparison.");
+  if ([...a.factors, ...b.factors].some(f => !f.provenanceEligible)) reasons.push("Demo, simulated or unclassified factor provenance cannot establish a production comparison.");
   const compatible = reasons.length === 0;
   const delta = compatible && a.score != null && b.score != null ? Math.round((b.score - a.score) * 1e6) / 1e6 : null;
   const keys = [...new Set([...a.factors, ...b.factors].map(f => f.key).filter((k): k is string => !!k))];
