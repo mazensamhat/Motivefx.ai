@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     const input = await request.json();
     if (input?.tier === "elite") return badRequest("Elite is no longer available for new purchases.");
     const parsed = bodySchema.safeParse(input);
-    if (!parsed.success) return badRequest(parsed.error.errors[0]?.message ?? "Invalid request");
+    if (!parsed.success) return badRequest(parsed.error.issues[0]?.message ?? "Invalid request");
 
     if (!isStripeConfigured()) {
       const hint = stripeConfigHint();

@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     }
 
     const parsed = schema.safeParse(await request.json());
-    if (!parsed.success) return badRequest(parsed.error.errors[0]?.message ?? "Invalid input.");
+    if (!parsed.success) return badRequest(parsed.error.issues[0]?.message ?? "Invalid input.");
 
     const user = await prisma.user.findUnique({ where: { id: session.id } });
     if (!user?.passwordHash) return badRequest("No password set on this account.");
