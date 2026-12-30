@@ -31,12 +31,15 @@ function parseArray(raw: string): Array<Record<string, unknown>> {
 }
 
 function parseHoldings(raw: string): Holding[] {
+  const unavailable = () => new Error("Saved portfolio data is unavailable. Retry before interpreting holdings or relevance.");
+  let value: unknown;
   try {
-    const value = JSON.parse(raw) as unknown;
-    return Array.isArray(value) ? value as Holding[] : [];
+    value = JSON.parse(raw);
   } catch {
-    return [];
+    throw unavailable();
   }
+  if (!Array.isArray(value) || value.some(row => !row || typeof row !== "object" || Array.isArray(row) || typeof row.symbol !== "string" || !row.symbol.trim())) throw unavailable();
+  return value as Holding[];
 }
 
 export function inferSignalMarket(row: Pick<SignalRow, "symbol" | "evidenceJson">): MarketKey {
