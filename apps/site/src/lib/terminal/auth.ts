@@ -43,7 +43,7 @@ function touchLastSeen(userId: string) {
   }
 }
 
-export async function requireTerminalSession(): Promise<
+export async function requireTerminalSession(options: { recordLastSeen?: boolean } = {}): Promise<
   { ok: true; session: TerminalSession } | { ok: false; response: Response }
 > {
   const cookie = await getEffectiveSession();
@@ -57,7 +57,7 @@ export async function requireTerminalSession(): Promise<
   }
 
   // Don't pollute customer lastSeen while support is viewing as them
-  if (!cookie.impersonating) {
+  if (!cookie.impersonating && options.recordLastSeen !== false) {
     touchLastSeen(user.id);
   }
 

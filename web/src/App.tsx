@@ -2,6 +2,7 @@ import { DataHealthNotice } from "./components/DataHealthNotice";
 import { BillingFinePrint } from "./components/BillingFinePrint";
 import { lazy, Suspense, useState, useEffect } from "react";
 import { ModuleGate } from "./components/ModuleGate";
+import { FeatureGate } from "./components/FeatureGate";
 import { ModuleSidebar } from "./components/ModuleSidebar";
 import { MobileBottomNav } from "./components/MobileNav";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
@@ -20,6 +21,9 @@ const AdminDashboard = lazy(() =>
 );
 const MotiveV2Home = lazy(() =>
   import("./components/MotiveV2Home").then((m) => ({ default: m.MotiveV2Home }))
+);
+const MotiveTrackRecord = lazy(() =>
+  import("./components/MotiveV2TrustLayer").then((m) => ({ default: m.MotiveTrackRecord }))
 );
 const LiveFeed = lazy(() =>
   import("./components/LiveFeed").then((m) => ({ default: m.LiveFeed }))
@@ -105,6 +109,7 @@ function initialTabFromUrl(): TabId {
 }
 export default function App() {
   const params = new URLSearchParams(window.location.search);
+  const historyOnly = params.get("replay") === "history";
   const legacyAdminView = !SITE_EMBED && params.get("view") === "admin";
   const legalPage = params.get("page");
   const resetToken = params.get("token") ?? "";
@@ -114,11 +119,19 @@ export default function App() {
   const health = useApi<{ feeds: Record<string, boolean>; quota?: {
     sharp_api?: { remaining: number | null; limit?: number | null };
     the_odds_api?: { remaining: number | null; used: number | null };
-  } }>("/health", 60_000);
-  const { badges: pulseBadges } = useModulePulse(activeTab);
+  } }>(historyOnly ? "" : "/health", 60_000);
+  const { badges: pulseBadges } = useModulePulse(activeTab, !historyOnly);
   const { hasModule, annualPrice, active: activeModules } = useModules();
   const { isAuthenticated, openAuth, isAdmin, loading: authLoading, error: authError, refreshUser } = useAuth();
-  useModuleUsageTracker(activeTab);
+  useModuleUsageTracker(activeTab, !historyOnly);
+  function selectTab(tab: TabId) {
+    if (historyOnly) {
+      const target = new URL(window.location.href);
+      for (const key of [...target.searchParams.keys()]) if (key === "replay" || key.startsWith("replay_")) target.searchParams.delete(key);
+      target.searchParams.set("tab", tab); target.hash = "";
+      window.location.assign(target.toString());
+    } else setActiveTab(tab);
+  }
   const liveCount = Object.values(health.data?.feeds ?? {}).filter(Boolean).length;
   const sharpRemaining = health.data?.quota?.sharp_api?.remaining;
   const oddsRemaining = health.data?.quota?.the_odds_api?.remaining;
@@ -131,7 +144,7 @@ export default function App() {
     return () => window.removeEventListener("motivefx:entitlements-changed", onEntitlements);
   }, [activeTab, active.module, hasModule]);
   useEffect(() => { syncNativeShellDocumentClass(); }, []);
-  const statusLabel = preferredRemaining != null && Number.isFinite(preferredRemaining)
+  const statusLabel = historyOnly ? "Recorded history" : preferredRemaining != null && Number.isFinite(preferredRemaining)
     ? `${preferredQuotaLabel} ${Math.round(preferredRemaining).toLocaleString()} left`
     : health.data?.feeds?.openai ? "GPT insights live" : liveCount > 0 ? `${liveCount} feeds` : "Free data mode";
   if (legalPage === "privacy") return <Suspense fallback={<LoadingSurface />}><PrivacyPage /></Suspense>;
@@ -153,21 +166,21 @@ export default function App() {
         : <a className="btn btn-annual-cta" href="/pricing">Start free trial</a>}
     </div>}
     {authError && <div className="launch-banner" role="alert"><span>{authError}</span><button className="btn" type="button" onClick={() => void refreshUser()}>Retry account</button></div>}
-    <PlatformSetupGate activeModules={activeModules} />
-    <Suspense fallback={null}><IntelTour /></Suspense>
+    {!historyOnly && <PlatformSetupGate activeModules={activeModules} />}
+    {!historyOnly && <Suspense fallback={null}><IntelTour /></Suspense>}
     {glossaryOpen && (
       <Suspense fallback={null}>
         <SignalGlossaryModal onClose={() => setGlossaryOpen(false)} />
       </Suspense>
     )}
     <div className="app-body">
-      <ModuleSidebar activeTab={activeTab} onSelect={setActiveTab} hasModule={hasModule} statusLabel={statusLabel} pulseBadges={pulseBadges} onOpenGlossary={() => setGlossaryOpen(true)} />
+      <ModuleSidebar activeTab={activeTab} onSelect={selectTab} hasModule={hasModule} statusLabel={statusLabel} pulseBadges={pulseBadges} onOpenGlossary={() => setGlossaryOpen(true)} />
       <div className="app-content">
-        <WorkspaceHeader activeTab={activeTab} statusLabel={statusLabel} onSelectTab={setActiveTab} onOpenGlossary={() => setGlossaryOpen(true)} />
-        <Suspense fallback={null}><LiveFeed /></Suspense>
+        <WorkspaceHeader activeTab={activeTab} statusLabel={statusLabel} onSelectTab={selectTab} onOpenGlossary={() => setGlossaryOpen(true)} />
+        {!historyOnly && <Suspense fallback={null}><LiveFeed /></Suspense>}
         <main className="main terminal-main">
-          <DataHealthNotice />
-          {activeTab === "home" ? <Suspense fallback={<LoadingSurface />}><MotiveV2Home onNavigate={setActiveTab} /></Suspense> : (
+          {!historyOnly && <DataHealthNotice />}
+          {historyOnly ? <><p className="v2-trust-note">Focused historical research · live feeds and module-usage recording are paused in this view. <a href={window.location.pathname}>Return to Today</a></p><FeatureGate feature="advanced_analytics"><Suspense fallback={<LoadingSurface />}><MotiveTrackRecord/></Suspense></FeatureGate></> : activeTab === "home" ? <Suspense fallback={<LoadingSurface />}><MotiveV2Home onNavigate={setActiveTab} /></Suspense> : (
             <ModuleGate module={active.module} moduleLabel={playSafeModuleLabel(active)}>
               <Suspense fallback={<LoadingSurface />}>
                 {activeTab === "stocks" && <TabStocks />}
@@ -196,7 +209,7 @@ export default function App() {
         </footer>
       </div>
     </div>
-    <MobileBottomNav activeTab={activeTab} onSelect={setActiveTab} />
-    <Suspense fallback={null}><ChiefOfFinanceAssistant activeTab={activeTab} onNavigate={setActiveTab} /></Suspense>
+    <MobileBottomNav activeTab={activeTab} onSelect={selectTab} />
+    {!historyOnly && <Suspense fallback={null}><ChiefOfFinanceAssistant activeTab={activeTab} onNavigate={setActiveTab} /></Suspense>}
   </div>;
 }

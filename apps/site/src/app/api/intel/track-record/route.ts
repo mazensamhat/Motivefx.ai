@@ -53,7 +53,7 @@ function evidenceSummary(primary: string | undefined, fallback: string | undefin
 }
 
 export async function GET() {
-  const auth = await requireTerminalSession();
+  const auth = await requireTerminalSession({ recordLastSeen: false });
   if (!auth.ok) return auth.response;
   try {
     const plan = await entitlementsPlanForUser(auth.session.user);

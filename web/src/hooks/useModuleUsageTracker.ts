@@ -15,11 +15,11 @@ const TAB_TO_MODULE: Record<TabId, string> = {
  * Posts module-open events for Ops heatmaps / utilization.
  * Uses cookie session on site embed and Bearer JWT on native / standalone.
  */
-export function useModuleUsageTracker(activeTab: TabId) {
+export function useModuleUsageTracker(activeTab: TabId, enabled = true) {
   const lastSent = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!hasAuthSession()) return;
+    if (!enabled || !hasAuthSession()) return;
     const moduleId = TAB_TO_MODULE[activeTab];
     if (!moduleId) return;
     if (lastSent.current === moduleId) return;
@@ -35,5 +35,5 @@ export function useModuleUsageTracker(activeTab: TabId) {
       headers,
       body: JSON.stringify({ moduleId, action: "open" }),
     }).catch(() => undefined);
-  }, [activeTab]);
+  }, [activeTab, enabled]);
 }
