@@ -122,6 +122,46 @@ test("oversized client error payloads are rejected before persistence", async ()
   assert.deepEqual(calls.persisted, []);
 });
 
+test("equivalent errors group together while private message values never persist", async () => {
+  const { POST, calls } = await loadClientErrorRoute();
+  for (const [email, url, id] of [
+    ["first@example.test", "https://private.example/a", "123456"],
+    ["second@example.test", "https://another.example/b", "987654"],
+  ]) {
+    const response = await POST(new Request("https://motive.test/api/client-error", {
+      method: "POST",
+      body: JSON.stringify({ message: `Failed for ${email} at ${url} record ${id}`, route: `/terminal/account/${id}?token=private#secret` }),
+    }));
+    assert.equal(response.status, 202);
+  }
+  assert.equal(calls.persisted.length, 2);
+  assert.equal(calls.persisted[0].metadata.messageSignature, calls.persisted[1].metadata.messageSignature);
+  assert.equal(calls.persisted[0].metadata.route, "/terminal/account/:id");
+  assert.doesNotMatch(JSON.stringify(calls.persisted), /first@example|second@example|private\.example|another\.example|123456|987654|token|secret/);
+});
+
+test("real-IP fallback has separate rate budgets and rejects without reading the body", async () => {
+  const { POST, calls } = await loadClientErrorRoute();
+  for (let i = 0; i < 20; i++) {
+    await POST(new Request("https://motive.test/api/client-error", {
+      method: "POST", headers: { "x-real-ip": "192.0.2.10" }, body: "{}",
+    }));
+  }
+  let reads = 0;
+  const limited = await POST({
+    headers: new Headers({ "x-real-ip": "192.0.2.10" }),
+    json: async () => { reads++; throw Error("must not parse limited payload"); },
+  });
+  assert.equal((await limited.json()).accepted, false);
+  assert.equal(reads, 0);
+  assert.equal(calls.persisted.length, 20);
+  const other = await POST(new Request("https://motive.test/api/client-error", {
+    method: "POST", headers: { "x-real-ip": "192.0.2.11" }, body: "{}",
+  }));
+  assert.equal((await other.json()).accepted, true);
+  assert.equal(calls.persisted.length, 21);
+});
+
 test("client error intake rate limits each forwarded client window", async () => {
   const { POST, calls, advance } = await loadClientErrorRoute();
 
