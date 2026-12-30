@@ -101,6 +101,6 @@ jobs:
         working-directory: mobile
         run: npm run typecheck
       - name: Expo SDK and fingerprint compatibility
-        run: node --test tests/mobile-sdk-compat.test.cjs
+        run: node --test tests/mobile-sdk-compat.test.cjs tests/mobile-ios-toolchain.test.cjs
       - name: Generate SDK native projects without signing or devices
         run: node scripts/check-mobile-sdk-prebuild.cjs
