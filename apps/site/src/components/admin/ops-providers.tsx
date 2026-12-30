@@ -59,6 +59,16 @@ export function OpsProviders() {
   const [data, setData] = useState<ProvidersPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [oddsCheck,setOddsCheck]=useState<string|null>(null),[checkingOdds,setCheckingOdds]=useState(false);
+  async function checkOdds(){
+    setCheckingOdds(true);setOddsCheck(null);
+    try{
+      const response=await fetch("/api/admin/providers/odds-access",{method:"POST",cache:"no-store"});
+      if(!response.ok)throw new Error("Provider access check unavailable.");
+      const result=await response.json() as {status:string;checkedAt:string;httpStatus:number|null;providerCode:string|null;nflListed:boolean|null;creditsRemaining:number|null;creditsUsed:number|null;lastRequestCredits:number|null;limitation:string};
+      setOddsCheck(`The Odds API: ${result.status}. Checked ${result.checkedAt}. HTTP ${result.httpStatus??"unknown"}; code ${result.providerCode??"not supplied"}; NFL listed: ${result.nflListed==null?"unknown":result.nflListed?"yes":"no"}. Credits remaining/used/last: ${result.creditsRemaining??"unknown"}/${result.creditsUsed??"unknown"}/${result.lastRequestCredits??"unknown"}. ${result.limitation}`);
+    }catch{setOddsCheck("Provider access check unavailable. No access or quota conclusion was inferred.");}finally{setCheckingOdds(false);}
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,10 +107,12 @@ export function OpsProviders() {
           <button type="button" className="ops-toolbar-btn" onClick={load} disabled={loading}>
             <RefreshCw className="h-3.5 w-3.5" /> {loading ? "Refreshing…" : "Refresh"}
           </button>
+          <button type="button" className="ops-toolbar-btn" onClick={checkOdds} disabled={checkingOdds}>{checkingOdds?"Checking…":"Check Odds API access (0 credits)"}</button>
         </div>
       </header>
 
       {error ? <p className="ops-error-banner">{error}</p> : null}
+      {oddsCheck?<p role="status" className="ops-muted">{oddsCheck}</p>:null}
       {loading && !data ? <p className="ops-muted">Loading providers…</p> : null}
 
       {data ? (
