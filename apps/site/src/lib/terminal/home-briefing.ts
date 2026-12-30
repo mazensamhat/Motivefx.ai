@@ -1,3 +1,5 @@
+import {matchesTrackedSymbol, researchPriority} from "../../../../../packages/shared/src/research-priority";
+import {evidenceFromOpportunity} from "../../../../../packages/shared/src/research-missions";
 import { portfolioSnapshot } from "./portfolio";
 import { getSharedHomeFeeds } from "./shared-home-feeds";
 import { evidenceQuality, rankOpportunity } from "./data-quality";
@@ -138,18 +140,8 @@ function opportunitySummary(o: Record<string, unknown> | undefined): string | nu
   const signals = (o.signals as string[] | undefined) ?? [];
   const reasons = (o.reasons as string[] | undefined) ?? [];
   const context = plainSignalText(signals[0] ?? reasons[0] ?? o.title);
-  const confidence = Number(o.confidence ?? 0);
-  const confidenceLine = confidence ? ` It has ${confidence}% signal attention.` : "";
-  return trimSentence(`${name} is the top radar item${context ? `, with ${context.toLowerCase()}` : ""}.${confidenceLine}`);
-}
-
-function symbolMatch(tracked: Set<string>, opportunitySymbol: string): boolean {
-  const sym = opportunitySymbol.toUpperCase().replace(/^\$/, "");
-  if (tracked.has(sym)) return true;
-  for (const t of tracked) {
-    if (t.includes(sym) || sym.includes(t)) return true;
-  }
-  return false;
+  const lead = trimSentence(`${name} is the top radar item${context ? `, with ${context.toLowerCase()}` : ""}`, 110).replace(/[.!?]+$/, "");
+  return `${lead}. Review its sources and limitations.`;
 }
 
 function matchedFeedSignals(
@@ -160,7 +152,7 @@ function matchedFeedSignals(
   if (!symbols.length) return 0;
   const tracked = new Set(symbols.map((s) => s.toUpperCase()));
   return opportunities.filter(
-    (o) => o.module === module && symbolMatch(tracked, String(o.symbol ?? ""))
+    (o) => o.module === module && matchesTrackedSymbol(tracked, String(o.symbol ?? ""))
   ).length;
 }
 
@@ -217,7 +209,7 @@ function ledgerPulseFromContext(ctx: HomeUserContext, opportunities: Array<Recor
 }
 
 function personalizedIntelFromContext(ctx: HomeUserContext, opportunities: Array<Record<string, unknown>>) {
-  const radarHits = opportunities.filter((o) => symbolMatch(ctx.tracked, String(o.symbol ?? "")));
+  const radarHits = opportunities.filter((o) => matchesTrackedSymbol(ctx.tracked, String(o.symbol ?? "")));
 
   let coverageLine: string | null = null;
   if (ctx.tracked.size > 0) {
@@ -229,7 +221,7 @@ function personalizedIntelFromContext(ctx: HomeUserContext, opportunities: Array
   let intelNote = "Star symbols on your radar to get signal coverage on Home.";
   if (radarHits.length) {
     const top = radarHits[0];
-    intelNote = `Radar hit: ${top.symbol} — ${top.title} (${top.confidence}% signal strength).`;
+    intelNote = `Radar hit: ${top.symbol} — ${top.title}. Review its sources and limitations.`;
   } else if (ctx.holdingsTotal > 0) {
     intelNote = `${ctx.holdingsTotal} holdings in your ledger — run AI Analyze on any module desk.`;
   }
@@ -305,17 +297,18 @@ export async function buildHomeBriefing(opts: {
   displayName?: string | null;
   userId?: string | null;
   plan?: TerminalPlan | null;
+  refreshMarketData?: boolean;
 }) {
   const now = new Date();
   const uid = opts.userId ?? null;
   const contextPromise = isEphemeralUserId(uid) ? Promise.resolve(null) : withFeedTimeout(loadHomeUserContext(uid as string), null, 3500);
-  const prefsPromise = withFeedTimeout(getIntelPrefs(uid), null, 1500);
+  const prefsPromise = withFeedTimeout(getIntelPrefs(uid,{strict:true}), null, 1500);
   const period = getBriefingPeriod(now);
   const name = (opts.displayName ?? "Trader").split(/\s+/)[0];
   const greeting = formatBriefingGreeting(period, name);
   const briefingKicker = formatBriefingKicker(period);
 
-  const {whales,lines,markets,congressTrades,options,penny,collectedAt} = await withFeedTimeout(getSharedHomeFeeds(), {
+  const {whales,lines,markets,congressTrades,options,penny,collectedAt} = await withFeedTimeout(getSharedHomeFeeds({ refresh: opts.refreshMarketData }), {
     whales:[],lines:[],markets:[],congressTrades:[],options:[],penny:[],collectedAt:now.toISOString(),
   }, 4000);
   const opportunities: Array<Record<string, unknown>> = [];
@@ -477,15 +470,18 @@ export async function buildHomeBriefing(opts: {
   }
 
   const userContext = await contextPromise;
+  const intelPrefs = await prefsPromise;
   for (const item of opportunities) {
     const quality = item.dataQuality as ReturnType<typeof evidenceQuality>;
     item.evidenceConfidence = quality.confidence;
     item.rankingScore = Math.round(rankOpportunity(item, userContext?.tracked ?? new Set())*10)/10;
-    item.relevance = userContext?.tracked.has(String(item.symbol).toUpperCase()) ? "Matches your holdings or watchlist" : "Market context; no saved-symbol match";
+    const researchEvidence=evidenceFromOpportunity(item);
+    item.priorityReasons=researchEvidence?researchPriority(researchEvidence,userContext?.tracked??new Set(),intelPrefs?.researchMissions??[],(intelPrefs?.themeWatchlist??[]).map(t=>t.theme)):[];
+    item.relevance = userContext && matchesTrackedSymbol(userContext.tracked,String(item.symbol)) ? "Matches your holdings or watchlist" : "Market context; no saved-symbol match";
     item.conflictingEvidence = quality.kind === "derived" ? ["This is a proxy; direct transaction evidence is unavailable."] : ["One source is available; independent corroboration is not established."];
     item.invalidatedBy = item.module === "betting" ? "A newer line, event start, or a missing consensus feed." : item.module === "predictions" ? "Market expiry, resolution, or a material price update." : "A stale observation or a newer conflicting source update.";
   }
-  opportunities.sort((a, b) => Number(b.rankingScore) - Number(a.rankingScore));
+  opportunities.sort((a, b) => (b.priorityReasons as string[]).length-(a.priorityReasons as string[]).length || Number(b.rankingScore) - Number(a.rankingScore));
   const top8 = opportunities.slice(0, 8);
   let score = 0;
   const highRisk = top8.filter((o) => o.riskLevel === "high" || o.riskLevel === "extreme").length;
@@ -523,8 +519,6 @@ export async function buildHomeBriefing(opts: {
     x: "neutral",
     news: "neutral",
   };
-
-  const intelPrefs = await prefsPromise;
 
   const phase2 = runPhase2Engines({
     opportunities: top8 as Array<{
@@ -568,7 +562,7 @@ export async function buildHomeBriefing(opts: {
     ? `Watch ${trimSentence(topBreak.claim, 90)} because ${trimSentence(topBreak.breakReason, 130)}`
     : topRisk
       ? `Watch ${opportunityDisplayName(topRisk)} because it carries ${topRisk.riskLevel} risk in today's scan.`
-      : "Risk is mostly headline-driven right now, so keep position sizing and timing in view.";
+      : "Available evidence does not establish an overall risk assessment. Review source coverage and limitations.";
 
   // Enrich theme watchlist rows with live probability
   const themeWatchlist = (intelPrefs?.themeWatchlist ?? []).map((t) => {
@@ -631,6 +625,8 @@ export async function buildHomeBriefing(opts: {
     themeWatchlist,
     alertRules: intelPrefs?.alertRules ?? [],
     watchAgents: intelPrefs?.watchAgents ?? [],
+    researchMissions: intelPrefs?.researchMissions ?? [],
+    researchMissionsStatus: isEphemeralUserId(uid)?"anonymous":intelPrefs?"available":"unavailable",
     audioBriefingScript: [
       `Market confidence looks ${densityWord}, with a MotiveFX score of ${score} out of 100.`,
       topOpportunitySummary,

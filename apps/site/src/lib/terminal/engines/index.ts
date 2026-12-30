@@ -64,8 +64,6 @@ export function runPhase2Engines(opts: {
     horizon: topTheme?.timing ?? "30–90 days",
     connectedEffects: connected,
     topSymbols: symbols.slice(0, 3),
-    baseProbability: topTheme?.probability ?? Number(opts.opportunities[0]?.confidence ?? 58),
-    pathCount: 81,
   });
   const marketGenomes = buildMarketGenomes(opts.opportunities);
   const themeSuggestions = suggestThemes(

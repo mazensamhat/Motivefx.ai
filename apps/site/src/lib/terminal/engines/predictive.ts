@@ -1,3 +1,4 @@
+import {normalizeResearchMissions} from "../../../../../../packages/shared/src/research-missions";
 import type {
   IntelPrefs,
   ProbabilityView,
@@ -33,6 +34,7 @@ export function normalizePrefs(raw: unknown): IntelPrefs {
   if (!raw || typeof raw !== "object") return { ...DEFAULT_INTEL_PREFS, alertRules: [...DEFAULT_INTEL_PREFS.alertRules] };
   const o = raw as Partial<IntelPrefs>;
   return {
+    researchMissions: normalizeResearchMissions(o.researchMissions),
     themeWatchlist: Array.isArray(o.themeWatchlist) ? o.themeWatchlist : [],
     alertRules: Array.isArray(o.alertRules) && o.alertRules.length
       ? o.alertRules.map((rule) => rule.label === "Theme probability ≥ 75%" && rule.id === "default-prob-75"

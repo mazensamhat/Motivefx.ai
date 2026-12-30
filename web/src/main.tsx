@@ -24,6 +24,7 @@ import "./styles/recovery.css";
 import "./styles/responsive-layout.css";
 import "./styles/v2-trust.css";
 import "./styles/v2-completion.css";
+import "./styles/graphite-terminal.css";
 initializeAppearance();
 syncNativeShellDocumentClass();
 installGlobalClientErrorReporting();

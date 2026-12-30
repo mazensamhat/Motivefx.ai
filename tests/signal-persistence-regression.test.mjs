@@ -206,6 +206,7 @@ test("signal ledger persists all evidence while filtering production signal evid
 
 test("durable signal persistence upserts snapshots and deterministic outcomes", async () => {
   const snapshotUpserts = [];
+  const dnaUpserts = [];
   const outcomeUpserts = [];
   globalThis[harnessKey].classifyMotiveStance = (score) => (score >= 60 ? "BULLISH" : "BEARISH");
   globalThis[harnessKey].prisma = {
@@ -215,7 +216,7 @@ test("durable signal persistence upserts snapshots and deterministic outcomes", 
         return { id: "snapshot-42" };
       },
     },
-    marketDnaSnapshot: { create: async () => {} },
+    marketDnaSnapshot: { upsert: async (args) => { dnaUpserts.push(args); } },
     signalOutcome: {
       createMany: async (args) => {
         outcomeUpserts.push(args);
@@ -245,6 +246,12 @@ test("durable signal persistence upserts snapshots and deterministic outcomes", 
   assert.equal(snapshotUpserts[0].create.ledgerId, input.ledgerId);
   assert.equal(snapshotUpserts[1].update.evidenceJson, JSON.stringify([evidence("price-b")]));
   assert.equal(snapshotUpserts[1].update.signalEvidenceJson, JSON.stringify([evidence("price-b", { market: "stocks", sourceReference: "tick:b" })]));
+  assert.equal(dnaUpserts.length, 2);
+  const dnaId = `market-dna:${input.ledgerId}`;
+  assert.deepEqual(dnaUpserts.map((args) => args.where), [{ id: dnaId }, { id: dnaId }]);
+  assert.equal(dnaUpserts[0].create.id, dnaId);
+  assert.equal(dnaUpserts[0].create.recordedAt.toISOString(), input.recordedAt);
+  assert.equal(dnaUpserts[1].update.recordedAt.toISOString(), input.recordedAt);
   assert.equal(outcomeUpserts.length, 2);
   assert.equal(outcomeUpserts[0].data[0].id, "signal-outcome:snapshot-42:30:MARKET_OUTCOME_V4");
   assert.equal(outcomeUpserts[0].data[0].snapshotId, "snapshot-42");
@@ -268,7 +275,7 @@ test("durable signal persistence retries transient pool failures before seeding 
         return { id: "snapshot-retry" };
       },
     },
-    marketDnaSnapshot: { create: async () => {} },
+    marketDnaSnapshot: { upsert: async () => {} },
     signalOutcome: {
       createMany: async (args) => {
         outcomeUpserts.push(args);
@@ -290,4 +297,40 @@ test("durable signal persistence retries transient pool failures before seeding 
   assert.equal(snapshotAttempts, 2);
   assert.equal(outcomeUpserts.length, 1);
   assert.equal(outcomeUpserts[0].data[0].id, "signal-outcome:snapshot-retry:30:MARKET_OUTCOME_V4");
+});
+
+test("bulk MarketDNA retries are idempotent while fresh or changed profiles remain distinct", async (t) => {
+  const writes = [];
+  globalThis[harnessKey].prisma = {
+    marketDnaSnapshot: { createMany: async (args) => { writes.push(args); } },
+  };
+  const setNow = installMockDate(t, "2026-11-03T01:45:24.000Z");
+  const { persistDnaProfiles } = await loadDurableModule("dna-bulk-retry-identity");
+  const profile = {
+    asset: "BTC",
+    version: "MOTIVE_SIGNAL_V4",
+    primaryDrivers: ["PRICE"],
+    negativeSensitivities: [],
+    currentRegime: "BULLISH",
+    confidence: 78,
+    signal: 71,
+  };
+
+  await persistDnaProfiles([profile]);
+  setNow("2026-11-03T01:45:27.000Z");
+  await persistDnaProfiles([profile]); // same retry minute, exactly same state
+  await persistDnaProfiles([{ ...profile, confidence: 79 }]); // real new state
+  setNow("2026-11-03T01:46:00.000Z");
+  await persistDnaProfiles([profile]); // next observation minute
+
+  assert.equal(writes.length, 4);
+  for (const write of writes) {
+    assert.equal(write.skipDuplicates, true);
+    assert.equal(write.data.length, 1);
+    assert.match(write.data[0].id, /^market-dna-bulk:/);
+  }
+  assert.equal(writes[0].data[0].id, writes[1].data[0].id);
+  assert.notEqual(writes[1].data[0].id, writes[2].data[0].id);
+  assert.notEqual(writes[1].data[0].id, writes[3].data[0].id);
+  assert.equal(writes[0].data[0].recordedAt.toISOString(), "2026-11-03T01:45:24.000Z");
 });

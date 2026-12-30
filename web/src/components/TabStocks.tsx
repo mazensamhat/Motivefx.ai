@@ -31,7 +31,7 @@ export function TabStocks() {
     enabled ? "/stocks/unusual-options" : "",
     30_000
   );
-  const congress = useApi<{ items: CongressTrade[] }>(
+  const congress = useApi<{ items: CongressTrade[];notice?:string;coverage?:string }>(
     enabled ? "/stocks/congress-trades" : "",
     30_000
   );
@@ -196,12 +196,12 @@ export function TabStocks() {
               <Landmark size={18} /> Congress Disclosures
             </h2>
           </div>
-          <p className="desk-tap-hint">Tap a disclosure to open the ticker scorecard and research checklist.</p>
+          <p className="desk-tap-hint">{congress.data?.coverage==="demo"?congress.data.notice:"Verified filings appear only when source coverage is available."}</p>
           <div className="card-body flush">
             {congress.loading ? (
               <div className="loading">Loading disclosures…</div>
             ) : (congress.data?.items.length ?? 0) === 0 ? (
-              <div className="empty">No recent disclosures.</div>
+              <div className="empty">{congress.data?.notice??"Verified disclosure coverage is unavailable."}</div>
             ) : (
               <VirtualizedScoopList
                 items={congress.data?.items ?? []}

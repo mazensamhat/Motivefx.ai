@@ -11,7 +11,6 @@ import {
   loadLatestDna,
   loadLatestGraphEdges,
   loadSignalSnapshots,
-  persistDnaProfiles,
 } from "./durable";
 
 type EvidenceRow = {
@@ -28,12 +27,17 @@ type IntelEntry = {
   ledgerId: string;
   symbol: string;
   motiveSignal: number | null;
+  confidence: number|null;
   engineVersion: string;
   recordedAt: string;
   evidence: EvidenceRow[];
   signalEvidence: EvidenceRow[];
   source: "ledger" | "durable";
 };
+
+function sourceConfidence(value:unknown,version:string):number|null {
+  return version==="MOTIVE_SIGNAL_V4_4_SOURCE_QUALITY"&&typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=100?value:null;
+}
 
 function parseEvidence(raw: string): EvidenceRow[] {
   try {
@@ -56,6 +60,7 @@ async function resolveIntelEntries(limit = 100): Promise<{
         ledgerId: e.ledgerId,
         symbol: e.symbol,
         motiveSignal: e.motiveSignal ?? null,
+        confidence:sourceConfidence(e.evidenceConfidence,e.engineVersion),
         engineVersion: e.engineVersion,
         recordedAt: e.recordedAt,
         evidence: e.evidence as EvidenceRow[],
@@ -74,6 +79,7 @@ async function resolveIntelEntries(limit = 100): Promise<{
       ledgerId: s.ledgerId,
       symbol: s.symbol,
       motiveSignal: s.motiveSignal,
+      confidence:sourceConfidence(s.confidence,s.engineVersion),
       engineVersion: s.engineVersion,
       recordedAt: s.recordedAt.toISOString(),
       evidence: parseEvidence(s.evidenceJson),
@@ -129,19 +135,19 @@ export async function buildEvidenceQualityOps() {
 export async function buildOpportunityRadarOps() {
   const { entries, source } = await resolveIntelEntries(100);
   const opportunities = entries.map((e) => {
-    const score = e.motiveSignal ?? 0;
-    const stance = classifyMotiveStance(score);
+    const score = e.motiveSignal;
+    const stance = score==null?null:classifyMotiveStance(score);
     return {
       id: e.ledgerId,
       symbol: e.symbol,
       signal: score,
-      confidence: Math.min(99, Math.round((e.signalEvidence.length / Math.max(e.evidence.length, 1)) * 100)),
-      status: score >= 70 ? "Growing Fast" : score >= 45 ? "Forming" : "Weakening",
+      confidence: e.confidence,
+      status: score==null?"Unscored":score >= 70 ? "Growing Fast" : score >= 45 ? "Forming" : "Weakening",
       stance,
       evidenceSupporting: e.signalEvidence.length,
       evidenceTotal: e.evidence.length,
       recordedAt: e.recordedAt,
-      horizon: "3–9 months",
+      horizon: "Not recorded",
     };
   });
 
@@ -149,9 +155,10 @@ export async function buildOpportunityRadarOps() {
     source,
     totals: {
       detected: opportunities.length,
-      highConfidence: opportunities.filter((o) => o.confidence >= 70).length,
-      strengthening: opportunities.filter((o) => o.signal >= 70).length,
-      weakening: opportunities.filter((o) => o.signal < 45).length,
+      highConfidence: opportunities.filter((o) => o.confidence!=null&&o.confidence >= 70).length,
+      unknownConfidence:opportunities.filter(o=>o.confidence==null).length,
+      strengthening: opportunities.filter((o) => o.signal!=null&&o.signal >= 70).length,
+      weakening: opportunities.filter((o) => o.signal!=null&&o.signal < 45).length,
     },
     opportunities: opportunities.slice(0, 40),
   };
@@ -251,7 +258,7 @@ export async function buildMarketDnaOps() {
       lastUpdated: e.recordedAt,
       primaryDrivers: sorted.slice(0, 3).map(([g]) => g),
       negativeSensitivities: sorted.filter(([, v]) => v < 0).map(([g]) => g).slice(0, 3),
-      confidence: Math.min(99, 40 + e.signalEvidence.length * 10),
+      confidence: e.confidence,
       currentRegime: classifyMotiveStance(e.motiveSignal ?? 50),
       signal: e.motiveSignal ?? null,
     };
@@ -278,31 +285,20 @@ export async function buildMarketDnaOps() {
         lastUpdated: p.recordedAt.toISOString(),
         primaryDrivers,
         negativeSensitivities,
-        confidence: p.confidence ?? Math.min(99, 40 + (typeof p.signal === "number" ? 20 : 0)),
+        // Historical DNA confidence was calculated from factor count, not source quality.
+        confidence: null,
         currentRegime: (p.currentRegime as ReturnType<typeof classifyMotiveStance>) ||
           classifyMotiveStance(p.signal ?? 50),
         signal: p.signal,
       };
     });
-  } else {
-    await persistDnaProfiles(
-      profiles.slice(0, 40).map((p) => ({
-        asset: p.asset,
-        version: p.version,
-        primaryDrivers: p.primaryDrivers,
-        negativeSensitivities: p.negativeSensitivities,
-        currentRegime: p.currentRegime,
-        confidence: p.confidence,
-        signal: p.signal,
-      }))
-    );
   }
 
   return {
     source: profiles.length && source === "empty" ? "durable" : source,
     totals: { profiles: profiles.length, materialDrift: 0 },
     profiles: profiles.slice(0, 40),
-    driftNote: "DNA profiles dual-write to MarketDnaSnapshot; reads fall back to durable store on cold start.",
+    driftNote: "Read-only view. Confidence comes from recorded source quality; historical DNA values without that provenance remain unavailable.",
     durable: true,
   };
 }
@@ -387,6 +383,7 @@ export async function buildIntelligenceDebugger(symbol: string) {
         ledgerId: ledgerHit.ledgerId,
         symbol: ledgerHit.symbol,
         motiveSignal: ledgerHit.motiveSignal ?? null,
+        confidence:sourceConfidence(ledgerHit.evidenceConfidence,ledgerHit.engineVersion),
         engineVersion: ledgerHit.engineVersion,
         recordedAt: ledgerHit.recordedAt,
         evidence: ledgerHit.evidence as EvidenceRow[],
@@ -403,6 +400,7 @@ export async function buildIntelligenceDebugger(symbol: string) {
         ledgerId: snap.ledgerId,
         symbol: snap.symbol,
         motiveSignal: snap.motiveSignal,
+        confidence:sourceConfidence(snap.confidence,snap.engineVersion),
         engineVersion: snap.engineVersion,
         recordedAt: snap.recordedAt.toISOString(),
         evidence: parseEvidence(snap.evidenceJson),
@@ -446,7 +444,7 @@ export async function buildIntelligenceDebugger(symbol: string) {
     },
     {
       stage: "CONFIDENCE",
-      detail: `Proxy ${Math.min(99, 40 + latest.signalEvidence.length * 12)}% from evidence density`,
+      detail: latest.confidence==null?"Source-quality confidence unavailable; evidence count is not confidence.":`Recorded source-quality confidence ${latest.confidence}% · ${latest.engineVersion}`,
     },
     {
       stage: "EVIDENCE",

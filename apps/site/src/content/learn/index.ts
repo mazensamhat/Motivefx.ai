@@ -284,14 +284,14 @@ export const LEARN_ARTICLES: Record<string, LearnArticle> = {
     category: "sports-betting-analytics",
     title: "Sports Betting Analytics on MotiveFX",
     metaDescription:
-      "How MotiveFX sports intelligence tracks line movement, sharp vs public money, and model edges — analytics, not a picks service.",
+      "How MotiveFX sports intelligence compares available odds and line movement, including source limitations.",
     kicker: "Sports Betting",
-    lead: "Lines move for a reason. MotiveFX tracks sharp vs public money, injury-driven repricing, and model divergence so you research with context — not gut feel.",
+    lead: "MotiveFX compares available bookmaker odds and line movement for research. Odds-derived consensus is not observed betting ticket or money-flow data.",
     sections: [
       {
         heading: "Line movement intelligence",
         paragraphs: [
-          "See when books move numbers against public ticket count — a classic sharp signal. MotiveFX timestamps moves and tags likely catalysts such as injuries or weather.",
+          "Compare timestamped line observations where available. Odds alone do not establish public ticket counts, actual betting volume, or who placed bets.",
         ],
       },
       {
@@ -326,20 +326,20 @@ export const LEARN_ARTICLES: Record<string, LearnArticle> = {
     category: "sports-betting-analytics",
     title: "Sharp vs Public Money — A Research Primer",
     metaDescription:
-      "Learn how MotiveFX frames sharp versus public betting splits as research context for line movement analysis.",
+      "An educational explanation of betting splits and why bookmaker odds alone cannot establish them.",
     kicker: "Sports Betting",
-    lead: "When ticket count and money disagree, books often respect the money. That split is a research flag — not a lock.",
+    lead: "Ticket and money splits are distinct measures of observed betting activity. They cannot be inferred reliably from bookmaker consensus alone.",
     sections: [
       {
         heading: "What the split means",
         paragraphs: [
-          "Public-heavy ticket sides with reverse line movement can indicate professional money on the other side. MotiveFX surfaces these divergences with timestamps.",
+          "MotiveFX bookmaker consensus compares available odds; it does not report observed ticket counts, professional betting activity, or actual money-flow splits.",
         ],
       },
       {
         heading: "Limitations",
         paragraphs: [
-          "Splits are imperfect and delayed. Always combine with injury news, weather, and your own bankroll rules.",
+          "Actual split data requires a verified source and may be incomplete or delayed. Do not interpret odds-derived consensus as observed split data.",
         ],
       },
     ],

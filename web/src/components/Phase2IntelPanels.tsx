@@ -8,6 +8,7 @@ import type {
 } from "../types";
 import { apiPost, apiPut } from "../lib/api";
 import { SignalGraphRadial } from "./SignalGraphRadial";
+import "../styles/genome-traits.css";
 
 interface Props {
   briefing: HomeBriefing;
@@ -22,6 +23,7 @@ interface Props {
 }
 
 const HORIZONS = ["7 days", "30 days", "30–90 days", "6–12 months"] as const;
+const observedStamp = (value?: string | null) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString() : "Unavailable";
 
 export function Phase2IntelPanels({
   briefing,
@@ -38,25 +40,23 @@ export function Phase2IntelPanels({
   const [simBusy, setSimBusy] = useState(false);
   const [seed, setSeed] = useState(scenarios?.seedEvent ?? "");
   const [horizon, setHorizon] = useState(scenarios?.horizon ?? "30–90 days");
-  const [aggressiveness, setAggressiveness] = useState<"conservative" | "base" | "aggressive">("base");
+  const [simError, setSimError] = useState<string | null>(null);
   const [prefsBusy, setPrefsBusy] = useState(false);
 
   async function runSimulator() {
     if (!graph) return;
     setSimBusy(true);
+    setSimError(null);
     try {
       const res = await apiPost<{ simulation: FutureScenarios }>("/intel/simulate", {
         seedEvent: seed || (themes[0] ? `What if “${themes[0].theme}” accelerates?` : scenarios?.seedEvent),
         horizon,
         nodeId: activeNode,
         symbols: briefing.opportunities.slice(0, 3).map((o) => o.symbol),
-        baseProbability: themes[0]?.probability,
-        pathCount: 81,
-        aggressiveness,
       });
       setSim(res.simulation);
     } catch {
-      setSim(scenarios ?? null);
+      setSimError("Scenario planner could not refresh. Previous hypotheses are still shown.");
     } finally {
       setSimBusy(false);
     }
@@ -195,18 +195,18 @@ export function Phase2IntelPanels({
         )}
       </section>
 
-      {breaks.length > 0 && (
-        <section className="home-section phase2-card">
+        <section className="home-section phase2-card" aria-label="Consensus comparison coverage">
           <div className="home-section-header">
             <h2>
               <Zap size={18} /> Consensus Break
             </h2>
-            <span className="home-section-sub">Divergence history · where the story may be wrong</span>
+            <span className="home-section-sub">Source comparison coverage</span>
           </div>
+          {!breaks.length && <p className="phase2-muted">Verified consensus comparisons are unavailable. This is a coverage gap, not evidence that markets are quiet or that sources agree. Review the source observations in Evidence Desk.</p>}
           {breaks.map((b) => (
             <BreakCard key={b.id} item={b} />
           ))}
-          {(briefing.consensusHistory?.length ?? 0) > 0 && (
+          {breaks.length > 0 && (briefing.consensusHistory?.length ?? 0) > 0 && (
             <p className="phase2-muted" style={{ marginTop: "0.75rem" }}>
               Recent avg divergence:{" "}
               {briefing.consensusHistory!
@@ -216,14 +216,13 @@ export function Phase2IntelPanels({
             </p>
           )}
         </section>
-      )}
 
-      <section className="home-section phase2-card">
+      <section className="home-section phase2-card" aria-label="Scenario planner">
         <div className="home-section-header">
           <h2>
-            <GitBranch size={18} /> Future Simulator
+            <GitBranch size={18} /> Scenario planner
           </h2>
-          <span className="home-section-sub">Seed · horizon · ensemble paths</span>
+          <span className="home-section-sub">Seed · horizon · unweighted hypotheses</span>
         </div>
         <label className="phase2-field">
           <span>Seed event</span>
@@ -244,17 +243,6 @@ export function Phase2IntelPanels({
               ))}
             </select>
           </label>
-          <label className="phase2-field">
-            <span>Stance</span>
-            <select
-              value={aggressiveness}
-              onChange={(e) => setAggressiveness(e.target.value as typeof aggressiveness)}
-            >
-              <option value="conservative">Conservative</option>
-              <option value="base">Base</option>
-              <option value="aggressive">Aggressive</option>
-            </select>
-          </label>
         </div>
         <button
           type="button"
@@ -262,24 +250,24 @@ export function Phase2IntelPanels({
           disabled={simBusy}
           onClick={() => void runSimulator()}
         >
-          <Sparkles size={14} /> {simBusy ? "Simulating…" : "Run branches"}
+          <Sparkles size={14} /> {simBusy ? "Building…" : "Build hypotheses"}
         </button>
+        {simError && <p className="phase2-muted" role="alert">{simError}</p>}
         <p className="phase2-seed">{sim?.seedEvent ?? scenarios?.seedEvent}</p>
-        {(sim ?? scenarios)?.ensembleNote && (
-          <p className="phase2-muted">{(sim ?? scenarios)?.ensembleNote}</p>
-        )}
+        <p className="phase2-muted">Unweighted planning templates. Likelihoods and simulated path counts are unavailable.</p>
         <div className="phase2-branches">
           {(sim ?? scenarios)?.branches.map((br) => (
             <article key={br.id} className="phase2-branch">
               <div className="phase2-branch-top">
                 <strong>{br.label}</strong>
-                <span>{br.probability}%</span>
+                <span>Unweighted hypothesis</span>
               </div>
               <ul>
                 {br.effects.slice(0, 3).map((e) => (
                   <li key={e}>{e}</li>
                 ))}
               </ul>
+              {!!br.invalidators?.length && <><h4>What would challenge this hypothesis</h4><ul>{br.invalidators.map(item=><li key={item}>{item}</li>)}</ul></>}
             </article>
           ))}
         </div>
@@ -321,29 +309,25 @@ export function Phase2IntelPanels({
         </p>
       </section>
 
-      {(briefing.marketGenomes?.length ?? 0) > 0 && (
-        <section className="home-section phase2-card">
+        <section className="home-section phase2-card" aria-label="Market Genome evidence">
           <div className="home-section-header">
             <h2>
               <Sparkles size={18} /> Market Genome
             </h2>
-            <span className="home-section-sub">Trait map for radar hits</span>
+            <span className="home-section-sub">Supplied observation traits</span>
           </div>
+          {!briefing.marketGenomes?.length && <p className="phase2-muted">Market Genome is unavailable without a supplied symbol observation. Review source coverage in Evidence Desk.</p>}
           <div className="phase2-genome-grid">
-            {briefing.marketGenomes!.slice(0, 4).map((g) => (
+            {(briefing.marketGenomes ?? []).slice(0, 4).map((g) => (
               <article key={`${g.module}-${g.symbol}`} className="phase2-genome">
                 <strong>{g.symbol}</strong>
-                <span className="phase2-muted">{g.relatedThemes.slice(0, 2).join(" · ")}</span>
-                <div className="phase2-chip-list compact">
-                  {g.relatedNodes.slice(0, 3).map((n) => (
-                    <span key={n}>{n}</span>
-                  ))}
-                </div>
+                <p className="phase2-muted">Reported source: {g.provider ?? "Source not provided"}<br/>Observed: {g.observedAt && Number.isFinite(Date.parse(g.observedAt)) ? <time dateTime={g.observedAt}>{observedStamp(g.observedAt)}</time> : "Unavailable"}</p>
+                <dl className="phase2-genome-traits">{(g.traits ?? []).slice(0,8).map((trait,index)=><div key={`${trait.key}-${index}`}><dt>{({signal_strength:"Signal strength /100",reported_context:"Reported context"} as Record<string,string>)[trait.key]??trait.key.replaceAll("_"," ")}</dt><dd>{trait.value}</dd></div>)}</dl>
+                <p className="phase2-muted">{g.coverageNote ?? "Source provenance is unavailable for this record. Treat it as unverified context."}</p>
               </article>
             ))}
           </div>
         </section>
-      )}
     </div>
   );
 }

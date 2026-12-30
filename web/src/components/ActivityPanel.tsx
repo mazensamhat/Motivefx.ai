@@ -25,7 +25,7 @@ export interface ActivityFilter {
 export interface ActivityWhyPayload {
   title: string;
   symbol?: string;
-  confidence: number;
+  confidence?: number;
   reasons: string[];
   signals?: string[];
 }
