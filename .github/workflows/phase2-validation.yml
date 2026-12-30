@@ -94,6 +94,13 @@ jobs:
       - name: Install native dependencies from lockfile
         working-directory: mobile
         run: npm ci --include=dev
+      - name: Check all mobile dependency advisories
+        working-directory: mobile
+        run: npm audit --audit-level=low
       - name: Strict TypeScript validation
         working-directory: mobile
         run: npm run typecheck
+      - name: Expo SDK and fingerprint compatibility
+        run: node --test tests/mobile-sdk-compat.test.cjs
+      - name: Generate SDK native projects without signing or devices
+        run: node scripts/check-mobile-sdk-prebuild.cjs
