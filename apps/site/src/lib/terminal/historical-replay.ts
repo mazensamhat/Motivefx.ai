@@ -11,12 +11,16 @@ export const REPLAY_LIMITATION = "Stored observations, not a model rerun. Histor
 function text(value: unknown, max = 240): string | null {
   return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
 }
+function identifier(value: unknown, max = 240): string | null {
+  return typeof value === "string" && value.trim() && value.trim().length <= max ? value.trim() : null;
+}
 export function recordedScore(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
 }
 function iso(value: unknown): string | null {
-  const t = typeof value === "string" ? Date.parse(value) : NaN;
-  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+  // The writer records UTC ISO timestamps. Do not invent a zone for legacy text.
+  if (typeof value !== "string") return null;
+  try { return utc(value).toISOString(); } catch { return null; }
 }
 function bag(raw: string): Array<Record<string, unknown>> {
   if (raw.length > 200_000) return [];
@@ -29,13 +33,13 @@ function evidence(row: StoredReplayRow) {
 }
 export function snapshotIdentity(row: StoredReplayRow) {
   const rows = evidence(row);
-  const markets = new Set(rows.map(e => text(e.market)?.toLowerCase()).filter(Boolean));
-  const references = new Set(rows.map(e => text(e.sourceReference, 400)).filter(Boolean));
-  const symbols = new Set(rows.map(e => text(e.symbol)?.toUpperCase()).filter(Boolean));
-  const providers = new Set(rows.map(e => text(e.provider)).filter(Boolean));
+  const markets = new Set(rows.map(e => identifier(e.market)?.toLowerCase()).filter(Boolean));
+  const references = new Set(rows.map(e => identifier(e.sourceReference, 400)).filter(Boolean));
+  const symbols = new Set(rows.map(e => identifier(e.symbol)?.toUpperCase()).filter(Boolean));
+  const providers = new Set(rows.map(e => identifier(e.provider)).filter(Boolean));
   const market = markets.size === 1 ? [...markets][0]! : null;
   const identity = references.size === 1 ? [...references][0]! : null;
-  const complete = rows.length > 0 && rows.every(e => text(e.market) && text(e.sourceReference, 400) && text(e.symbol) && text(e.provider));
+  const complete = rows.length > 0 && rows.every(e => identifier(e.market) && identifier(e.sourceReference, 400) && identifier(e.symbol) && identifier(e.provider));
   return { market: market && MARKETS.includes(market) ? market : null,
     identity: complete && providers.size === 1 && symbols.size === 1 && symbols.has(row.symbol.toUpperCase()) ? identity : null,
     identityProvider: complete && providers.size === 1 ? [...providers][0]! : null };
@@ -44,22 +48,22 @@ export function snapshotSummary(row: StoredReplayRow) {
   const identity = snapshotIdentity(row);
   return { id: row.id, symbol: row.symbol, ...identity, score: recordedScore(row.motiveSignal),
     evidenceConfidence: CONFIDENCE_VERSIONS.includes(row.engineVersion) ? recordedScore(row.confidence) : null,
-    stance: text(row.stance), engineVersion: text(row.engineVersion), recordedAt: row.recordedAt.toISOString() };
+    stance: text(row.stance), engineVersion: identifier(row.engineVersion), recordedAt: row.recordedAt.toISOString() };
 }
 export function snapshotDetail(row: StoredReplayRow) {
   const rows = evidence(row);
   const duplicateKeys = new Set<string>(); const seen = new Set<string>();
   const factors = rows.map(e => {
     const value = e.value && typeof e.value === "object" && !Array.isArray(e.value) ? e.value as Record<string, unknown> : {};
-    const key = text(value.factor, 80);
+    const key = identifier(value.factor, 80);
     if (key && seen.has(key)) duplicateKeys.add(key);
     if (key) seen.add(key);
     const observedAt = iso(e.observedAt);
-    const sourceType = text(e.sourceType, 30);
+    const sourceType = identifier(e.sourceType, 30);
     const simulation = typeof e.simulation === "boolean" ? e.simulation : null;
     const timing = !observedAt ? "unknown" : Date.parse(observedAt) > row.recordedAt.getTime() ? "after-recording" : "at-or-before-recording";
     return { key, label: text(value.label) ?? key ?? "Unidentified factor", score: recordedScore(value.score),
-      sourceType, provider: text(e.provider), sourceReference: text(e.sourceReference, 400), group: text(e.group, 80),
+      sourceType, provider: identifier(e.provider), sourceReference: identifier(e.sourceReference, 400), group: identifier(e.group, 80),
       observedAt, fetchedAt: iso(e.fetchedAt), timing, simulation,
       derived: typeof e.derived === "boolean" ? e.derived : null,
       evidenceKind: sourceType === "MODEL" ? "Model output" : sourceType === "DERIVED" ? "Derived observation" : ["LIVE", "DELAYED"].includes(sourceType ?? "") ? "Recorded source observation" : "Unknown provenance",
