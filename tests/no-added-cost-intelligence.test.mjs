@@ -23,6 +23,65 @@ test('expired markets and malformed expiry dates are excluded, valid open market
   for(const row of [{endDate:'2026-10-12'},{endDate:'invalid'},{closed:true},{active:false},{acceptingOrders:false}])assert.equal(quality.isOpenPrediction(row,at),false);
   assert.equal(quality.isOpenPrediction({endDate:'2026-10-14'},at),true);
 });
+test('cached prediction markets are re-filtered as expiry passes during memory reuse',async()=>{
+  let nowMs=Date.parse('2026-10-13T00:00:00Z');
+  class TestDate extends Date {
+    constructor(...args){super(...(args.length?args:[nowMs]));}
+    static now(){return nowMs;}
+  }
+  const clockedQuality=await loadSiteModule('../apps/site/src/lib/terminal/data-quality.ts',{'../../../../../packages/shared/src/provenance':provenance},'',{Date:TestDate});
+  let calls=0;
+  const markets=[
+    {market:'Already expired',endDate:'2026-10-12T23:59:59.000Z'},
+    {market:'Invalid date',endDate:'invalid'},
+    {market:'Expiring today',endDate:'2026-10-13T00:00:05.000Z'},
+    {market:'Still open',endDate:'2026-10-14T00:00:00.000Z'},
+  ];
+  const cache=await loadSiteModule('../apps/site/src/lib/terminal/shared-home-feeds.ts',{
+    'next/cache':{unstable_cache:fn=>fn},
+    './feeds':{fetchWhaleAlerts:async()=>[],fetchLineMoves:async()=>[],fetchPredictionMarkets:async()=>{calls++;return markets;},fetchCongressTrades:async()=>[],scanUnusualOptions:()=>[],scanPennyMovers:()=>[]},
+    './market-truth':{getDataMode:()=> 'PRODUCTION'},'./provider-switches':{providerHealthFlags:()=>({})},
+    './data-quality':clockedQuality,
+  },'',{Date:TestDate});
+  const first=await cache.getSharedHomeFeeds();
+  assert.deepEqual(first.markets.map(m=>m.market),['Expiring today','Still open']);
+  nowMs+=5_000;
+  const reused=await cache.getSharedHomeFeeds();
+  assert.deepEqual(reused.markets.map(m=>m.market),['Still open']);
+  assert.equal(reused.collectedAt,first.collectedAt);
+  assert.equal(markets.length,4);
+  assert.deepEqual(first.markets.map(m=>m.market),['Expiring today','Still open']);
+  assert.equal(calls,1);
+});
+
+test('expired markets stay hidden during failed refresh fallback and retry cooldown',async()=>{
+  let nowMs=Date.parse('2026-10-13T00:00:00Z'),calls=0,offline=false;
+  class TestDate extends Date {
+    constructor(...args){super(...(args.length?args:[nowMs]));}
+    static now(){return nowMs;}
+  }
+  const clockedQuality=await loadSiteModule('../apps/site/src/lib/terminal/data-quality.ts',{'../../../../../packages/shared/src/provenance':provenance},'',{Date:TestDate});
+  const markets=[{market:'Short',endDate:'2026-10-13T00:00:20Z'},{market:'Long',endDate:'2026-10-13T00:00:40Z'}];
+  const cache=await loadSiteModule('../apps/site/src/lib/terminal/shared-home-feeds.ts',{
+    'next/cache':{unstable_cache:fn=>fn},
+    './feeds':{fetchWhaleAlerts:async()=>[],fetchLineMoves:async()=>[],fetchPredictionMarkets:async()=>{calls++;if(offline)throw Error('offline');return markets;},fetchCongressTrades:async()=>[],scanUnusualOptions:()=>[],scanPennyMovers:()=>[]},
+    './market-truth':{getDataMode:()=> 'PRODUCTION'},'./provider-switches':{providerHealthFlags:()=>({})},
+    './data-quality':clockedQuality,
+  },'',{Date:TestDate});
+  const first=await cache.getSharedHomeFeeds();
+  assert.deepEqual(first.markets.map(m=>m.market),['Short','Long']);
+  offline=true;nowMs+=31_000;
+  const fallback=await cache.getSharedHomeFeeds();
+  assert.deepEqual(fallback.markets.map(m=>m.market),['Long']);
+  assert.equal(fallback.collectedAt,first.collectedAt);
+  assert.equal(calls,2);
+  nowMs+=9_000;
+  const cooled=await cache.getSharedHomeFeeds();
+  assert.deepEqual(cooled.markets,[]);
+  assert.equal(cooled.collectedAt,first.collectedAt);
+  assert.equal(calls,2);
+  assert.equal(markets.length,2);
+});
 test('same headlines from multiple wires are counted once and stale/future news is discarded',()=>{
   const at=Date.now();const stamp=n=>new Date(at+n).toISOString();
   const rows=[{headline:'BTC surges!',timestamp:stamp(0)},{headline:'BTC SURGES',timestamp:stamp(-1000)},{headline:'Old',timestamp:stamp(-8*86400000)},{headline:'Future',timestamp:stamp(120000)}];
