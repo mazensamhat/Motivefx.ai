@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "eas-build-pre-install": "node scripts/check-ios-toolchain.cjs",
+    "eas-build-post-install": "node scripts/patch-revenuecat-xcode27.cjs",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
