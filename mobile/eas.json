@@ -39,6 +39,7 @@
         "EXPO_PUBLIC_PUSH_ENABLED": "false"
       },
       "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.2",
         "resourceClass": "medium"
       }
     }
