@@ -30,3 +30,12 @@ test('saved-research endpoint enforces authentication and the existing decision-
  assert.equal((await route.GET()).status,401);signedIn=true;assert.equal((await route.GET()).status,403);allowed=true;assert.equal((await route.GET()).status,200);assert.equal(readOwner,'owner');
  assert.equal((await route.POST(new Request('http://localhost',{method:'POST',body:'x'.repeat(8193)}))).status,413);
 });
+
+test('CSV retains comparison risk and invalidation without changing existing column positions',()=>{
+ const copy=shared.researchCopy({...evidence,risk:'high',invalidatedBy:'Source retracts the observation'});
+ const [header,row]=shared.researchCsv([{id:'copy',savedAt:'2026-12-28',evidence:copy}]).split('\r\n');
+ assert.ok(header.endsWith('"source_url","risk","invalidated_by"'));
+ assert.ok(row.endsWith('"high","Source retracts the observation"'));
+ const unsafe=shared.researchCopy({...evidence,risk:'=1+1',invalidatedBy:'@SUM(1)'});
+ assert.ok(shared.researchCsv([{id:'copy',savedAt:'2026-12-28',evidence:unsafe}]).endsWith('"\'=1+1","\'@SUM(1)"'));
+});

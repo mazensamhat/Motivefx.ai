@@ -11,6 +11,7 @@ import { AudioBriefingButton } from "./AudioBriefingButton";
 import { FeatureGate } from "./FeatureGate";
 import { AfterBriefPaint } from "./AfterBriefPaint";
 import {ResearchWorkspace} from "./ResearchWorkspace";
+import {DeferredMarketTools} from "./DeferredMarketTools";
 import { mapOpportunitiesToRadarCards, mapThemesToRadarCards, OpportunityRadarBoard } from "./OpportunityRadarBoard";
 
 const HomeResearchDialog = lazy(() =>
@@ -93,7 +94,7 @@ export function MotiveV2Home({ onNavigate }: Props) {
       {b.marketData && <details className="v2-warmup"><summary>Market snapshot · {Math.floor(b.marketData.ageSeconds/60)} min old · Data coverage</summary><p>{b.marketData.qualityNote}</p><p>{b.marketData.coverage.map(item=>`${item.module}: ${item.available ? "available" : "no verified feed items"}`).join(" · ")}</p></details>}
       {b.personalized?.savedDataStatus === "unavailable" && <div className="v2-warmup" role="status">Saved holdings and radar are temporarily unavailable. <button type="button" className="btn btn-sm" onClick={() => void refresh()}>Retry saved data</button></div>}
       <ResearchWorkspace onPrefsChanged={()=>void refresh()} briefing={b} onReview={item=>setReview({type:"opportunity",source:item})} onNavigate={onNavigate}/>
-      <details className="research-legacy-tools" id="research-market-tools"><summary>Market tools & advanced intelligence <span>Signals, scanner, portfolio, track record</span></summary><div className="research-legacy-content">
+      <DeferredMarketTools>
       <Suspense fallback={null}><SinceYouWereAway /></Suspense>
 
       <section className="v2-kpis" aria-label="Motive summary">
@@ -233,7 +234,7 @@ export function MotiveV2Home({ onNavigate }: Props) {
         <div><span className="v2-eyebrow">ASK MOTIVE</span><h2>Turn all that market noise into an answer.</h2><p>Ask about a pick, your portfolio, risk, news, or what changed.</p></div>
         <button className="v2-primary" type="button" onClick={() => ask()}>Open Ask Motive <ArrowRight size={16}/></button>
       </section>
-      </div></details>
+      </DeferredMarketTools>
     </div>
   );
 }

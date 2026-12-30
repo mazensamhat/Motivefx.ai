@@ -243,7 +243,7 @@ export interface ConsensusBreak {
 export interface FutureScenarioBranch {
   id: string;
   label: string;
-  probability: number;
+  probability: number | null;
   effects: string[];
   invalidators?: string[];
 }
@@ -264,6 +264,9 @@ export interface MarketGenome {
   traits: Array<{ key: string; value: string | number; source?: string }>;
   relatedThemes: string[];
   relatedNodes: string[];
+  provider?: string;
+  observedAt?: string | null;
+  coverageNote?: string;
   updatedAt: string;
 }
 

@@ -1,4 +1,4 @@
-import {researchPriority} from "../../../../../packages/shared/src/research-priority";
+import {matchesTrackedSymbol, researchPriority} from "../../../../../packages/shared/src/research-priority";
 import {evidenceFromOpportunity} from "../../../../../packages/shared/src/research-missions";
 import { portfolioSnapshot } from "./portfolio";
 import { getSharedHomeFeeds } from "./shared-home-feeds";
@@ -140,18 +140,8 @@ function opportunitySummary(o: Record<string, unknown> | undefined): string | nu
   const signals = (o.signals as string[] | undefined) ?? [];
   const reasons = (o.reasons as string[] | undefined) ?? [];
   const context = plainSignalText(signals[0] ?? reasons[0] ?? o.title);
-  const confidence = Number(o.confidence ?? 0);
-  const confidenceLine = confidence ? ` It has ${confidence}% signal attention.` : "";
-  return trimSentence(`${name} is the top radar item${context ? `, with ${context.toLowerCase()}` : ""}.${confidenceLine}`);
-}
-
-function symbolMatch(tracked: Set<string>, opportunitySymbol: string): boolean {
-  const sym = opportunitySymbol.toUpperCase().replace(/^\$/, "");
-  if (tracked.has(sym)) return true;
-  for (const t of tracked) {
-    if (t.includes(sym) || sym.includes(t)) return true;
-  }
-  return false;
+  const lead = trimSentence(`${name} is the top radar item${context ? `, with ${context.toLowerCase()}` : ""}`, 110).replace(/[.!?]+$/, "");
+  return `${lead}. Review its sources and limitations.`;
 }
 
 function matchedFeedSignals(
@@ -162,7 +152,7 @@ function matchedFeedSignals(
   if (!symbols.length) return 0;
   const tracked = new Set(symbols.map((s) => s.toUpperCase()));
   return opportunities.filter(
-    (o) => o.module === module && symbolMatch(tracked, String(o.symbol ?? ""))
+    (o) => o.module === module && matchesTrackedSymbol(tracked, String(o.symbol ?? ""))
   ).length;
 }
 
@@ -219,7 +209,7 @@ function ledgerPulseFromContext(ctx: HomeUserContext, opportunities: Array<Recor
 }
 
 function personalizedIntelFromContext(ctx: HomeUserContext, opportunities: Array<Record<string, unknown>>) {
-  const radarHits = opportunities.filter((o) => symbolMatch(ctx.tracked, String(o.symbol ?? "")));
+  const radarHits = opportunities.filter((o) => matchesTrackedSymbol(ctx.tracked, String(o.symbol ?? "")));
 
   let coverageLine: string | null = null;
   if (ctx.tracked.size > 0) {
@@ -231,7 +221,7 @@ function personalizedIntelFromContext(ctx: HomeUserContext, opportunities: Array
   let intelNote = "Star symbols on your radar to get signal coverage on Home.";
   if (radarHits.length) {
     const top = radarHits[0];
-    intelNote = `Radar hit: ${top.symbol} — ${top.title} (${top.confidence}% signal strength).`;
+    intelNote = `Radar hit: ${top.symbol} — ${top.title}. Review its sources and limitations.`;
   } else if (ctx.holdingsTotal > 0) {
     intelNote = `${ctx.holdingsTotal} holdings in your ledger — run AI Analyze on any module desk.`;
   }
@@ -487,7 +477,7 @@ export async function buildHomeBriefing(opts: {
     item.rankingScore = Math.round(rankOpportunity(item, userContext?.tracked ?? new Set())*10)/10;
     const researchEvidence=evidenceFromOpportunity(item);
     item.priorityReasons=researchEvidence?researchPriority(researchEvidence,userContext?.tracked??new Set(),intelPrefs?.researchMissions??[],(intelPrefs?.themeWatchlist??[]).map(t=>t.theme)):[];
-    item.relevance = userContext?.tracked.has(String(item.symbol).toUpperCase()) ? "Matches your holdings or watchlist" : "Market context; no saved-symbol match";
+    item.relevance = userContext && matchesTrackedSymbol(userContext.tracked,String(item.symbol)) ? "Matches your holdings or watchlist" : "Market context; no saved-symbol match";
     item.conflictingEvidence = quality.kind === "derived" ? ["This is a proxy; direct transaction evidence is unavailable."] : ["One source is available; independent corroboration is not established."];
     item.invalidatedBy = item.module === "betting" ? "A newer line, event start, or a missing consensus feed." : item.module === "predictions" ? "Market expiry, resolution, or a material price update." : "A stale observation or a newer conflicting source update.";
   }
@@ -572,7 +562,7 @@ export async function buildHomeBriefing(opts: {
     ? `Watch ${trimSentence(topBreak.claim, 90)} because ${trimSentence(topBreak.breakReason, 130)}`
     : topRisk
       ? `Watch ${opportunityDisplayName(topRisk)} because it carries ${topRisk.riskLevel} risk in today's scan.`
-      : "Risk is mostly headline-driven right now, so keep position sizing and timing in view.";
+      : "Available evidence does not establish an overall risk assessment. Review source coverage and limitations.";
 
   // Enrich theme watchlist rows with live probability
   const themeWatchlist = (intelPrefs?.themeWatchlist ?? []).map((t) => {
