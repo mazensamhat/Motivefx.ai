@@ -8,6 +8,9 @@ on:
       - 'tests/ask-scan-unavailable.test.mjs'
       - 'tests/ask-sdk-regression.test.mjs'
       - 'tests/server-schema-compat.test.mjs'
+      - 'tests/server-toolchain-compat.test.cjs'
+      - 'tests/server-prisma-config-compat.test.cjs'
+      - 'package.json'
       - 'tests/load-site-module.mjs'
       - 'apps/site/package.json'
       - 'pnpm-lock.yaml'
@@ -39,4 +42,4 @@ jobs:
         with:
           node-version: '22'
       - run: npx pnpm@9.15.0 install --frozen-lockfile --ignore-scripts
-      - run: node --test tests/ask-sdk-regression.test.mjs tests/server-schema-compat.test.mjs
+      - run: node --test tests/ask-sdk-regression.test.mjs tests/server-schema-compat.test.mjs tests/server-toolchain-compat.test.cjs tests/server-prisma-config-compat.test.cjs
