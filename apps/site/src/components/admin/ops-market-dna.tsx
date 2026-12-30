@@ -18,7 +18,7 @@ export function OpsMarketDna() {
             version: string;
             lastUpdated: string;
             primaryDrivers: string[];
-            confidence: number;
+              confidence: number|null;
             currentRegime: string;
             signal: number | null;
           }[];
@@ -57,7 +57,7 @@ export function OpsMarketDna() {
                         <td>{p.signal ?? "—"}</td>
                         <td>{p.currentRegime}</td>
                         <td className="text-xs">{p.primaryDrivers.join(", ") || "—"}</td>
-                        <td>{p.confidence}%</td>
+                          <td>{p.confidence==null?"Unavailable":`${p.confidence}%`}</td>
                         <td>{new Date(p.lastUpdated).toLocaleString()}</td>
                       </tr>
                     ))}

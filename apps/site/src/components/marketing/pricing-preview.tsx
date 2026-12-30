@@ -1,16 +1,11 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Sparkles, Star } from "lucide-react";
+import { ArrowRight, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PRICING_TIERS, formatTierPrice } from "@/lib/tiers";
+import { AVAILABLE_PRICING_TIERS, formatTierPrice } from "@/lib/tiers";
 
 const MODULE_DOTS = ["📈", "₿", "🎯", "🏈", "📊"];
 
 export function PricingPreview() {
-  const [annual, setAnnual] = useState(false);
-
   return (
     <section id="pricing" className="section-pad pricing-section">
       <div className="mx-auto max-w-6xl px-4">
@@ -18,21 +13,15 @@ export function PricingPreview() {
           <p className="section-kicker">Intelligence depth</p>
           <h2 className="section-title">Unlock Deeper Analysis.</h2>
           <p className="section-sub mx-auto">
-            Same Lite → Elite ladder — framed by how deep the intelligence goes, not by locking asset
-            classes away. Explorer · Professional · Institutional · Enterprise VIP.
+            Four plans, from personal research to institutional workflows: Lite, Pro, Ultra and Ultra+.
           </p>
-          <div className="pricing-toggle">
-            <button type="button" className={!annual ? "active" : ""} onClick={() => setAnnual(false)}>
-              Monthly
-            </button>
-            <button type="button" className={annual ? "active" : ""} onClick={() => setAnnual(true)}>
-              Annual <span className="save-pill">Save up to 20%</span>
-            </button>
-          </div>
+          <p className="section-desc mx-auto mt-3">
+            Lite, Pro, Ultra and Ultra+ bill monthly.
+          </p>
         </div>
 
         <div className="pricing-preview-grid landing-pricing">
-          {PRICING_TIERS.map((tier) => (
+          {AVAILABLE_PRICING_TIERS.map((tier) => (
             <article
               key={tier.id}
               id={tier.id === "ultra_plus" ? "ultra-plus" : tier.id}
@@ -42,12 +31,6 @@ export function PricingPreview() {
                 <span className="pricing-preview-badge">
                   <Star className="h-3 w-3" aria-hidden />
                   Most popular
-                </span>
-              )}
-              {tier.id === "elite" && (
-                <span className="pricing-preview-badge elite">
-                  <Sparkles className="h-3 w-3" aria-hidden />
-                  VIP annual
                 </span>
               )}
               {tier.id === "ultra_plus" && (
@@ -75,15 +58,11 @@ export function PricingPreview() {
                 href={
                   tier.id === "ultra_plus"
                     ? "/pricing#ultra-plus"
-                    : tier.id === "elite"
-                      ? "/pricing#elite"
                       : "/pricing"
                 }
-                className={`pricing-card-cta ${tier.id === "elite" || tier.id === "ultra_plus" ? "elite-cta" : ""}`}
+                className={`pricing-card-cta ${tier.id === "ultra_plus" ? "elite-cta" : ""}`}
               >
-                {tier.id === "elite"
-                  ? "Join Elite"
-                  : tier.id === "ultra_plus"
+                {tier.id === "ultra_plus"
                     ? "Get Ultra+ for teams"
                     : "Get started"}
               </Link>
@@ -94,8 +73,7 @@ export function PricingPreview() {
         <p className="mt-8 text-center text-sm text-slate-400 max-w-2xl mx-auto">
           You&apos;re unlocking deeper Motive Signal analysis — not renting tickers. Individuals start
           on <strong className="text-white">Pro</strong>. Institutional desks choose{" "}
-          <strong className="text-white">Ultra+</strong>. VIP annual is{" "}
-          <strong className="text-white">Elite</strong>.
+          <strong className="text-white">Ultra+</strong>.
         </p>
 
         <div className="mt-6 text-center">

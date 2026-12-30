@@ -12,15 +12,14 @@ function legalPage(page: string) {
 }
 
 export function BillingFinePrint({
-  annualPrice = 799,
+  annualPrice: _annualPrice,
   className = "",
   compact = false,
 }: Props) {
   if (compact) {
     return (
       <p className={`billing-fine-print billing-fine-print-compact ${className}`.trim()}>
-        Monthly plans cancel anytime (end of period). Annual All-Access (${annualPrice}/yr)
-        non-refundable.{" "}
+        Monthly plans cancel anytime at the end of the paid period.{" "}
         <a href={legalPage("terms")} className="disclaimer-more-link">
           Billing terms
         </a>
@@ -30,11 +29,9 @@ export function BillingFinePrint({
 
   return (
     <p className={`billing-fine-print ${className}`.trim()}>
-      Monthly module and bundle subscriptions (${29}/mo per module, ${109}/mo bundle) may be cancelled
-      at any time; cancellation takes effect at the end of the current billing period and partial
-      months are not refunded. Annual All-Access (${annualPrice}/yr) is billed once per year, grants
-      access to all modules for twelve months, and is non-refundable. No refunds are issued for unused
-      time on annual plans. By subscribing you agree to these billing terms.
+      New subscriptions are monthly. Cancellation takes effect at the end of the current billing
+      period. Existing annual subscriptions retain their original billing terms. Manage your
+      subscription and review its price and renewal date in Account.
     </p>
   );
 }

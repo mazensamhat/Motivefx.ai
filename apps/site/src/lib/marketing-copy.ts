@@ -75,7 +75,7 @@ export const FEATURES = [
   },
   {
     title: "Opportunity Radar™",
-    description: "Developing situations ranked by probability, evidence, and who stands to benefit.",
+    description: "Developing situations ranked by signal strength, supporting evidence, and who stands to benefit.",
     icon: "why" as const,
   },
   {
@@ -95,7 +95,7 @@ export const FEATURES = [
   },
   {
     title: "Evidence Stack",
-    description: "Probability, confidence, supporting factors, analogues — not vibes.",
+    description: "Confluence scores, evidence quality, supporting factors, analogues — not vibes. Scores are not calibrated outcome probabilities.",
     icon: "everywhere" as const,
   },
 ];
@@ -540,7 +540,7 @@ export const ECOSYSTEM = [
   { name: "Motive Life", role: "Personal Intelligence", href: "https://www.mymotivelife.com" },
   { name: "MotiveOne", role: "AI CRM & business operating system", href: "https://motive1crm.com" },
   { name: "My Motive Pulse", role: "Local business growth", href: "https://www.mymotivepulse.com" },
-  { name: "Motive IQ", role: "Automotive Intelligence", href: "https://www.motiveiqs.com/gate" },
+  { name: "Motive IQ", role: "Secret project — coming soon.", href: "https://www.motive-corp.com/platforms" },
 ];
 
 export const FOOTER_MARKETS = [

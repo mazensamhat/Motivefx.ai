@@ -32,10 +32,6 @@ export function CtaSection() {
             <a href="/pricing#ultra-plus" className="text-brand-green underline-offset-2 hover:underline">
               Choose Ultra+
             </a>
-            {" · "}
-            <a href="/pricing#elite" className="text-brand-green underline-offset-2 hover:underline">
-              Elite VIP onboarding
-            </a>
           </p>
         </div>
       </div>

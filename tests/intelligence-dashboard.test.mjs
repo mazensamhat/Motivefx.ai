@@ -117,10 +117,11 @@ test("portfolio intelligence enriches holdings without counting simulated or set
   testState.signalRows = [
     signal("BTC", 91.26, "2026-10-05T12:00:00Z", {
       confidence: 88.88,
+      evidenceJson: JSON.stringify([{ market: "crypto" }]),
       signalEvidenceJson: JSON.stringify([{ provider: "CoinGecko", group: "market_momentum" }]),
     }),
-    signal("NVDA", 67, "2026-10-05T12:00:00Z"),
-    signal("BTC", 75, "2026-10-04T12:00:00Z"),
+    signal("NVDA", 67, "2026-10-05T12:00:00Z", { signalEvidenceJson: JSON.stringify([{ provider: "Stock feed", group: "market_momentum" }]) }),
+    signal("BTC", 75, "2026-10-04T12:00:00Z", { evidenceJson: JSON.stringify([{ market: "crypto" }]) }),
   ];
   testState.dnaRows = [
     { asset: "BTC", primaryDriversJson: JSON.stringify(["Liquidity", { label: "Macro" }]), recordedAt: new Date() },
@@ -159,11 +160,9 @@ test("portfolio intelligence enriches holdings without counting simulated or set
   assert.equal(btc.signalChange, 16.3);
   assert.deepEqual(btc.evidence, ["CoinGecko: market momentum"]);
   assert.equal(dashboard.attention[0].symbol, "BTC");
-  assert.deepEqual(dashboard.commonDrivers, [
-    { driver: "Liquidity", count: 2 },
-    { driver: "Macro", count: 1 },
-    { driver: "AI Capex", count: 1 },
-  ]);
+  assert.deepEqual(dashboard.commonDrivers.map(driver => [driver.driver, driver.count]), [["market momentum", 2]]);
+  assert.deepEqual(dashboard.commonDrivers[0].observations.map(observation => [observation.symbol, observation.providers]), [["BTC", ["CoinGecko"]], ["NVDA", ["Stock feed"]]]);
+  assert.match(dashboard.driverNote, /not measured correlation/);
 });
 
 test("discovery marks user-relevant signals first while preserving market identity", async () => {
@@ -174,7 +173,7 @@ test("discovery marks user-relevant signals first while preserving market identi
     signal("TSLA", 99, "2026-10-05T12:00:00Z", { evidenceJson: JSON.stringify([{ market: "stocks" }]) }),
     signal("BTC", 80, "2026-10-05T12:00:00Z", { evidenceJson: JSON.stringify([{ id: "opp-crypto-btc" }]) }),
     signal("NVDA", 70, "2026-10-05T12:00:00Z", { evidenceJson: JSON.stringify([{ market: "stocks" }]) }),
-    signal("BTC", 60, "2026-10-04T12:00:00Z"),
+    signal("BTC", 60, "2026-10-04T12:00:00Z", { evidenceJson: JSON.stringify([{ id: "opp-crypto-btc" }]) }),
   ];
 
   const discovery = await buildDiscovery("user-1");
@@ -196,7 +195,7 @@ test("since-away requests a bounded replay window and serializes returned alerts
   Date.now = () => new Date("2026-10-05T12:00:00Z").getTime();
   testState.signalRows = [
     signal("BTC", 62, "2026-10-05T11:00:00Z", { evidenceJson: JSON.stringify([{ id: "opp-crypto-btc" }]) }),
-    signal("BTC", 50, "2026-10-04T11:00:00Z"),
+    signal("BTC", 50, "2026-10-04T11:00:00Z", { evidenceJson: JSON.stringify([{ id: "opp-crypto-btc" }]) }),
   ];
   testState.alerts = [
     {
