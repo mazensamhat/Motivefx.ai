@@ -82,39 +82,64 @@ function buildHeaders(extra?: Record<string, string>): Record<string, string> {
   return headers;
 }
 
-async function refreshAccessToken(): Promise<boolean> {
+async function refreshAccessToken(signal: AbortSignal): Promise<boolean> {
   const refresh = getRefreshToken();
+  const access = getAccessToken();
   if (!refresh) return false;
-  try {
-    const res = await fetch("/api/terminal-auth/refresh", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refresh }),
-    });
-    if (!res.ok) return false;
-    const data = await res.json();
-    localStorage.setItem(ACCESS_KEY, data.accessToken);
-    localStorage.setItem(REFRESH_KEY, data.refreshToken);
-    return true;
-  } catch {
-    return false;
+  const res = await fetch("/api/terminal-auth/refresh", {
+    method: "POST", signal,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: refresh }),
+  });
+  // Only an explicit credential rejection is a signed-out result. A temporary
+  // provider, network or malformed-response failure must retain the session.
+  if (res.status === 401 || res.status === 403) return false;
+  if (!res.ok) throw new Error("Session refresh is temporarily unavailable.");
+  const data: unknown = await res.json();
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Session refresh returned an invalid response.");
+  const tokens = data as Record<string, unknown>;
+  if (typeof tokens.accessToken !== "string" || !tokens.accessToken.trim() || typeof tokens.refreshToken !== "string" || !tokens.refreshToken.trim()) {
+    throw new Error("Session refresh returned an invalid response.");
   }
+  if (signal.aborted) { const error = new Error("Request timed out"); error.name = "AbortError"; throw error; }
+  // Logout, another sign-in, or another completed refresh wins over this stale response.
+  if (getRefreshToken() !== refresh || getAccessToken() !== access) throw new Error("Session changed during refresh. Please retry.");
+  localStorage.setItem(ACCESS_KEY, tokens.accessToken);
+  localStorage.setItem(REFRESH_KEY, tokens.refreshToken);
+  return true;
+}
+
+function requestOperation(input: string): string {
+  const path = input.split("?")[0]!.split("#")[0]!;
+  if (path === "/api/intel/replay") return "history";
+  if (path.startsWith("/api/home/")) return "home";
+  if (path.startsWith("/api/intel/")) return "research";
+  if (path.startsWith("/api/advisor/")) return "advisor";
+  if (/^\/api\/(stocks|crypto|penny|betting|predictions)\//.test(path)) return "market";
+  if (path.startsWith("/api/terminal-auth/")) return "auth";
+  return "other";
 }
 
 async function fetchWithAuth(input: string, init: RequestInit, retry = true): Promise<Response> {
   const ctrl = new AbortController();
+  let phase = "initial";
+  const context = () => ({ operation: requestOperation(input), method: init.method ?? "GET", phase });
   // Cold Vercel + DB can exceed 12s on first hit after reload — give it room.
   const timer = setTimeout(() => ctrl.abort(), 25_000);
   try {
     const res = await fetch(input, { ...init, signal: ctrl.signal });
     if (res.status === 401 && retry && getRefreshToken()) {
-      const ok = await refreshAccessToken();
+      const originalRefresh = getRefreshToken();
+      const originalAccess = getAccessToken();
+      phase = "refresh";
+      const ok = await refreshAccessToken(ctrl.signal);
       if (ok) {
+        phase = "retry";
         const headers = { ...(init.headers as Record<string, string>), ...buildHeaders() };
         // Await the retry inside this catch/deadline, including on older WebViews.
         return await fetch(input, { ...init, headers, signal: ctrl.signal });
       }
-      clearSession();
+      if (getRefreshToken() === originalRefresh && getAccessToken() === originalAccess) clearSession();
     }
     return res;
   } catch (e) {
@@ -122,6 +147,7 @@ async function fetchWithAuth(input: string, init: RequestInit, retry = true): Pr
       reportClientError({
         surface: "terminal.network",
         errorName: "NETWORK_TIMEOUT",
+        requestContext: context(),
         message: "Terminal request timed out",
       });
       throw new Error("Still loading — try again in a moment.");
@@ -129,7 +155,8 @@ async function fetchWithAuth(input: string, init: RequestInit, retry = true): Pr
     reportClientError({
       surface: "terminal.network",
       errorName: e instanceof Error ? e.name : "FetchError",
-      message: "Terminal request failed before a response was received",
+      message: phase === "refresh" ? "Terminal session refresh did not complete" : "Terminal request failed before a response was received",
+      requestContext: context(),
       stack: e instanceof Error ? e.stack : undefined,
     });
     throw e;

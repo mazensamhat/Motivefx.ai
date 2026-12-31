@@ -1,5 +1,5 @@
 import { isNativeAndroidShell, isNativeIosShell } from "./nativeShell";
-import { safeErrorFrames } from "../../../packages/shared/src/error-frames";
+import { safeErrorFrames, safeRequestContext } from "../../../packages/shared/src/error-frames";
 
 type ClientErrorInput = {
   surface: string;
@@ -8,6 +8,7 @@ type ClientErrorInput = {
   route?: string;
   appVersion?: string;
   stack?: string;
+  requestContext?: unknown;
 };
 
 const recent = new Map<string, number>();
@@ -59,6 +60,7 @@ export function reportClientError(input: ClientErrorInput): void {
       route: input.route ?? window.location.pathname,
       appVersion: clientAppVersion(input.appVersion),
       sourceFrames: safeErrorFrames(input.stack),
+      requestContext: safeRequestContext(input.requestContext),
     }),
   }).catch(() => undefined);
 }

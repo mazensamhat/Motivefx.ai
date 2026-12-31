@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { validateErrorFrames } from "../../../../../../packages/shared/src/error-frames";
+import { validateErrorFrames, safeRequestContext } from "../../../../../../packages/shared/src/error-frames";
 import { persistTelemetry } from "@/lib/ops/durable";
 import { buildTelemetryEnvelope } from "@/lib/ops/telemetry-envelope";
 
@@ -14,6 +14,7 @@ type ClientErrorBody = {
   route?: unknown;
   appVersion?: unknown;
   sourceFrames?: unknown;
+  requestContext?: unknown;
 };
 
 const WINDOW_MS = 60_000;
@@ -99,7 +100,9 @@ export async function POST(request: Request) {
     return Response.json({ ok: true, accepted: false, reason: "rate_limited" }, { status: 202 });
   }
 
-  const body = (await request.json().catch(() => ({}))) as ClientErrorBody;
+  const raw: unknown = await request.json().catch(() => ({}));
+  const body: ClientErrorBody = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const requestContext = safeRequestContext(body.requestContext);
   const platform = safePlatform(body.platform);
   const errorName = safeLabel(body.errorName, "Error");
   const surface = safeLabel(body.surface, "unknown");
@@ -122,6 +125,7 @@ export async function POST(request: Request) {
       route,
       messageSignature: signature,
       sourceFrames: validateErrorFrames(body.sourceFrames),
+      ...(requestContext ? { requestContext } : {}),
     },
   });
 
