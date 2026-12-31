@@ -6,6 +6,7 @@ on:
       - 'packages/shared/**'
       - 'tests/responsive-layout.py'
       - 'tests/replay-chart-browser.py'
+      - 'tests/score-history-browser.py'
       - '.github/workflows/responsive-layout.yml'
 permissions:
   contents: read
@@ -31,6 +32,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python tests/responsive-layout.py
       - run: python tests/replay-chart-browser.py
+      - run: python tests/score-history-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -38,5 +40,6 @@ jobs:
           path: |
             test-results/responsive/
             test-results/replay-chart/
+            test-results/score-history/
           retention-days: 7
           if-no-files-found: ignore

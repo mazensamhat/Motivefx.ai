@@ -66,7 +66,7 @@ jobs:
       - name: Shared-feed data quality and client telemetry regressions
         run: node --test tests/no-added-cost-intelligence.test.mjs tests/client-error-telemetry.test.mjs tests/odds-access.test.mjs
       - name: Historical replay access, provenance and bounded read-only lookup
-        run: node --test tests/historical-replay.test.mjs tests/replay-comparisons.test.mjs tests/replay-navigation.test.mjs tests/replay-chart.test.mjs tests/replay-evidence-provenance.test.mjs tests/track-record-confidence.test.mjs
+        run: node --test tests/historical-replay.test.mjs tests/replay-comparisons.test.mjs tests/replay-navigation.test.mjs tests/replay-chart.test.mjs tests/score-history-links.test.mjs tests/replay-evidence-provenance.test.mjs tests/track-record-confidence.test.mjs
       - name: Live-feed and crypto proxy copy regressions
         run: node --test tests/live-feed-route.test.mjs tests/crypto-volume-proxy-copy.test.mjs
       - name: Marketing claims and social observation regressions

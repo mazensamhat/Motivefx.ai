@@ -1,3 +1,4 @@
+import { ScoreHistoryLink } from "./ScoreHistoryLink";
 import {
   BookOpen,
   Home,
@@ -46,7 +47,7 @@ export function WorkspaceHeader({ activeTab, statusLabel, onSelectTab, onOpenGlo
             </div>
           )}
         </div>
-        <div className="workspace-header-right">
+        <div className="workspace-header-right"><ScoreHistoryLink market={activeTab} />
           <span className="monitor-only-pill" title="Monitor only — no execution">
             No Trading. No Buying. No Selling. Monitor Only.
           </span>

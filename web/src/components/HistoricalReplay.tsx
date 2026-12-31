@@ -2,7 +2,7 @@ import { RecordedHistoryChart } from "./RecordedHistoryChart";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { apiGet } from "../lib/api";
 import { revealWorkspaceSection } from "../lib/workspaceNavigation";
-import { readReplayLink, replayComparisonLink } from "../lib/replayLink";
+import { readReplayLink, readReplayLookup, replayComparisonLink } from "../lib/replayLink";
 import "../styles/historical-replay.css";
 
 type Snapshot = { id:string; symbol:string; market:string|null; identity:string|null; identityProvider:string|null; score:number|null; evidenceConfidence:number|null; stance:string|null; engineVersion:string|null; recordedAt:string };
@@ -38,9 +38,11 @@ function Provenance({factor,recordedAt}:{factor:Factor|null;recordedAt:string}) 
 
 export function HistoricalReplay() {
   const requestEpoch=useRef(0);
+  const marketHint=useMemo(()=>{const value=new URLSearchParams(window.location.search).get("replay_market")??"";return ["stocks","penny","crypto","sports","predictions"].includes(value)?value:"predictions";},[]);
+  const entry=useMemo(()=>readReplayLookup(window.location.search),[]);
   const saved=useMemo(()=>readReplayLink(window.location.search),[]);
-  const [market,setMarket]=useState(saved?.market??"predictions"),[symbol,setSymbol]=useState(saved?.symbol??"");
-  const [from,setFrom]=useState(saved?.from??""),[to,setTo]=useState(saved?.to??""),[identity,setIdentity]=useState(saved?.identity??""),[pageSize,setPageSize]=useState(saved?.pageSize??"50");
+  const [market,setMarket]=useState(saved?.market??entry?.market??marketHint),[symbol,setSymbol]=useState(saved?.symbol??entry?.symbol??"");
+  const [from,setFrom]=useState(saved?.from??entry?.from??""),[to,setTo]=useState(saved?.to??entry?.to??""),[identity,setIdentity]=useState(saved?.identity??entry?.identity??""),[pageSize,setPageSize]=useState(saved?.pageSize??"50");
   const [rows,setRows]=useState<Snapshot[]>([]),[lookup,setLookup]=useState<string|null>(null),[next,setNext]=useState<string|null>(null);
   const [scanned,setScanned]=useState(0),[pages,setPages]=useState(0),[coverage,setCoverage]=useState("");
   const [beforeId,setBeforeId]=useState(""),[afterId,setAfterId]=useState("");
@@ -56,6 +58,7 @@ export function HistoricalReplay() {
     }).catch(e=>{if(active&&ticket===requestEpoch.current)setError(e instanceof Error?e.message:"Saved recorded comparison is unavailable; no change was inferred.");}).finally(()=>{if(active&&ticket===requestEpoch.current)setBusy(false);});
     return()=>{active=false;};
   },[saved]);
+  useEffect(()=>{if(entry&&!saved)void load();},[entry,saved]);
   function clearLookup(){requestEpoch.current++;setBusy(false);setRows([]);setLookup(null);setNext(null);setPages(0);setScanned(0);setBeforeId("");setAfterId("");setComparison(null);setError(null);setRetrievedAt(null);}
   function parameters(){
     if(!from||!to)throw Error("Choose both UTC bounds before searching.");
@@ -84,10 +87,11 @@ export function HistoricalReplay() {
   }
   return <section className="historical-replay" aria-labelledby="historical-replay-heading">
     <header><span className="v2-eyebrow">RECORDED HISTORY</span><h3 id="historical-replay-heading">Revisit a recorded score</h3><p>Find an instrument in a UTC date range, then compare two stored snapshots. Scores, model versions and timestamps are read as stored, without rerunning the model.</p><a href={comparison&&lookup?replayComparisonLink(window.location.pathname,lookup,comparison.before.id,comparison.after.id):saved?replayComparisonLink(window.location.pathname,saved.query,saved.before,saved.after):`${window.location.pathname}?replay=history#v2-track-record`}>Open focused historical research</a></header>
+    {!saved&&<p className="history-note">{entry?`Searching recorded ${entry.market} observations for ${entry.symbol}. The score on the originating screen may not have been archived.`:"Choose a recorded market and instrument. Aggregate, illustrative and unrecorded scores may not have stored history."}</p>}
     <form onSubmit={e=>{e.preventDefault();void load();}}>
       <fieldset disabled={busy} className="history-query">
         <legend>Historical lookup</legend>
-        <label>Recorded market<select value={market} onChange={e=>{clearLookup();setMarket(e.target.value);}}><option value="predictions">Prediction markets</option><option value="stocks">Stocks</option><option value="crypto">Crypto</option><option value="penny">Pink sheets</option><option value="sports">Sports</option></select></label>
+        <label>Recorded market<select aria-label="Recorded market" value={market} onChange={e=>{clearLookup();setMarket(e.target.value);}}><option value="predictions">Prediction markets</option><option value="stocks">Stocks</option><option value="crypto">Crypto</option><option value="penny">Pink sheets</option><option value="sports">Sports</option></select></label>
         <label className="history-instrument">Exact recorded instrument<input required maxLength={240} value={symbol} onChange={e=>{clearLookup();setSymbol(e.target.value);}} placeholder="Recorded ticker or full market question"/></label>
         <label>From (UTC, inclusive)<input required type="datetime-local" step="0.001" value={from} onChange={e=>{clearLookup();setFrom(e.target.value);}}/></label>
         <label>To (UTC, exclusive)<input required type="datetime-local" step="0.001" value={to} onChange={e=>{clearLookup();setTo(e.target.value);}}/></label>

@@ -1,3 +1,4 @@
+import { ScoreHistoryLink } from "./ScoreHistoryLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -29,6 +30,7 @@ export type RadarCategory =
 export type RadarCardModel = {
   id: string;
   title: string;
+  historyMarket?:string; historySymbol?:string;
   signalScore: number;
   confidence: number | null;
   horizon: string;
@@ -131,7 +133,7 @@ export function mapOpportunitiesToRadarCards(opps: HomeOpportunity[]): RadarCard
     const { status, tone } = statusFrom(delta, o.riskLevel);
     const title = o.symbol.length <= 24 ? `${o.symbol} · ${o.title}` : o.title;
     return {
-      id: o.id,
+      id: o.id, historyMarket:o.module, historySymbol:o.symbol,
       title,
       signalScore: score,
       confidence: reportedConfidence(o.dataQuality?.confidence ?? o.modelConfidence),
@@ -427,7 +429,7 @@ export function OpportunityRadarBoard({
                       </span>
                       {interactive && <span className="or-card-tap">Tap for related watches →</span>}
                     </footer>
-                  </button>
+                  </button><ScoreHistoryLink market={card.historyMarket} symbol={card.historySymbol} />
                 </article>
               );
             })}
@@ -460,7 +462,7 @@ export function OpportunityRadarBoard({
                 </div>
                 <span className="or-list-score">{card.signalScore}</span>
                 <span className={`or-status tone-${card.statusTone}`}>{card.status}</span>
-              </button>
+              </button><ScoreHistoryLink market={card.historyMarket} symbol={card.historySymbol} />
             </li>
           ))}
         </ul>
