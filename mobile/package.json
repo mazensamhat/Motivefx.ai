@@ -36,7 +36,7 @@
     "typescript": "~6.0.3"
   },
   "overrides": {
-    "glob": "15.0.5",
+    "glob": "15.0.14",
     "@expo/fingerprint": {
       "minimatch": "11.0.31"
     }
