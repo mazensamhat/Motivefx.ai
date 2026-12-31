@@ -10,6 +10,26 @@ const fingerprint=expoReq('@expo/fingerprint');
 const fpReq=createRequire(expoReq.resolve('@expo/fingerprint'));
 const paths=fpReq('./utils/Path.js');
 const semver=fpReq('semver');
+const fs=require('node:fs');
+const os=require('node:os');
+
+test('patched Expo glob preserves literal metacharacter directories and sibling coverage',async()=>{
+  const configReq=createRequire(req.resolve('@expo/config/package.json'));
+  const glob=configReq('glob');
+  assert.equal(configReq('glob/package.json').version,'15.0.5');
+  const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'motivefx-glob-regression-'));
+  try{
+    const names=['a[b]','ab','x{y,z}','xy','!(y)','y','keep1','keep2'];
+    for(const name of names){fs.mkdirSync(path.join(scratch,name,'sub'),{recursive:true});fs.writeFileSync(path.join(scratch,name,'sub','child.txt'),'fixture');}
+    const options={cwd:scratch,includeChildMatches:false};
+    assert.deepEqual(glob.globSync('**/*',options).sort(),[...names].sort());
+    assert.deepEqual((await glob.glob('**/*',options)).sort(),[...names].sort());
+  }finally{
+    assert.equal(path.dirname(path.resolve(scratch)),path.resolve(os.tmpdir()));
+    assert.ok(path.basename(scratch).startsWith('motivefx-glob-regression-'));
+    fs.rmSync(scratch,{recursive:true,force:true});
+  }
+});
 
 test('installed native modules match Expo SDK 57 compatibility ranges',()=>{
   assert.equal(semver.major(req('expo/package.json').version),57);
