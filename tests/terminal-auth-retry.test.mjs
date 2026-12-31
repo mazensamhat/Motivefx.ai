@@ -6,13 +6,13 @@ import vm from 'node:vm';
 
 const raw=await readFile(new URL('../web/src/lib/api.ts',import.meta.url),'utf8');
 const source=stripTypeScriptTypes(raw.replace(/^import .*clientTelemetry.*;\r?\n/m,'').replaceAll('import.meta.env.BASE_URL','"/"')).replace(/^export /gm,'');
-function fixture(retry,firstResponse=()=>new Response('{}',{status:401})){
+function fixture(retry,firstResponse=()=>new Response('{}',{status:401}),refreshStep){
  const values=new Map([['motivefx_access_token','qa-old'],['motivefx_refresh_token','qa-refresh'],['motivefx_auth_user_id','qa']]);
  const calls=[],events=[],timers=new Map();let timerId=0;
  const localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
  const globals={Error,TypeError,AbortController,AbortSignal:{},Response,URL,URLSearchParams,localStorage,reportClientError:e=>events.push(e),
   setTimeout:(fn,ms)=>{const id=++timerId;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id),
-  fetch:async(path,init)=>{calls.push({path,init});if(calls.length===1)return firstResponse();if(calls.length===2)return Response.json({accessToken:'qa-new',refreshToken:'qa-next'});return retry({path,init,timers,calls});}};
+  fetch:async(path,init)=>{calls.push({path,init});if(calls.length===1)return firstResponse();if(calls.length===2)return refreshStep?refreshStep({path,init,timers,calls,values}):Response.json({accessToken:'qa-new',refreshToken:'qa-next'});return retry({path,init,timers,calls});}};
  vm.runInNewContext(source+'; globalThis.get=apiGet; globalThis.post=apiPost;',globals);
  return {get:globals.get,post:globals.post,calls,events,timers,values};
 }
@@ -52,4 +52,24 @@ test('nested error messages redact pool internals and ignore non-string messages
   const f=fixture(null,()=>Response.json({detail},{status:503}));await assert.rejects(f.get('/home/briefing'),e=>e.message==='Still loading — try again in a moment.');
  }
  const f=fixture(null,()=>Response.json({detail:{message:'Choose an ordered UTC range.'}},{status:400}));await assert.rejects(f.get('/home/briefing'),/Choose an ordered UTC range/);
+});
+
+test('a hanging refresh shares the request deadline and retains credentials after timeout',async()=>{
+ const f=fixture(()=>assert.fail('must not retry'),undefined,({init,timers,calls})=>new Promise((resolve,reject)=>{assert.equal(init.signal,calls[0].init.signal);init.signal.addEventListener('abort',()=>{const error=new Error('aborted');error.name='AbortError';reject(error);});[...timers.values()][0].fn();}));
+ await assert.rejects(f.get('/intel/replay?symbol=PRIVATE&user_id=private-owner'),/Still loading/);
+ assert.equal(f.calls.length,2);assert.equal(f.values.get('motivefx_refresh_token'),'qa-refresh');assert.equal(f.values.get('motivefx_access_token'),'qa-old');assert.equal(f.timers.size,0);
+ assert.equal(f.events[0].errorName,'NETWORK_TIMEOUT');assert.equal(JSON.stringify(f.events[0].requestContext),JSON.stringify({operation:'history',method:'GET',phase:'refresh'}));assert.doesNotMatch(JSON.stringify(f.events),/PRIVATE|private-owner|qa-refresh|qa-old/);
+});
+for(const response of [()=>new Response('{}',{status:429}),()=>new Response('{}',{status:503}),()=>Response.json(null),()=>Response.json({accessToken:'valid',refreshToken:''}),()=>{throw new TypeError('offline');}])test('temporary or malformed refresh retains the session and never retries with invalid tokens',async()=>{
+ const f=fixture(()=>assert.fail('must not retry'),undefined,response);await assert.rejects(f.get('/home/briefing'));assert.equal(f.calls.length,2);assert.equal(f.values.get('motivefx_refresh_token'),'qa-refresh');assert.equal(f.values.get('motivefx_access_token'),'qa-old');assert.equal(f.values.get('motivefx_auth_user_id'),'qa');assert.equal(f.timers.size,0);assert.equal(f.events[0].requestContext.phase,'refresh');
+});
+for(const status of [401,403])test(`explicit refresh credential rejection ${status} clears only the unchanged session`,async()=>{
+ const f=fixture(()=>assert.fail('no retry'),undefined,()=>new Response('{}',{status}));await assert.rejects(f.get('/home/briefing'));assert.equal(f.calls.length,2);assert.equal(f.values.has('motivefx_refresh_token'),false);assert.equal(f.values.has('motivefx_auth_user_id'),false);assert.equal(f.events.length,0);
+});
+for(const status of [200,401])test(`a stale refresh ${status} cannot overwrite or clear a subsequent sign-in`,async()=>{
+ const f=fixture(()=>assert.fail('no retry'),undefined,({values})=>{values.set('motivefx_refresh_token','different-refresh');values.set('motivefx_access_token','different-access');return status===200?Response.json({accessToken:'stale-access',refreshToken:'stale-refresh'}):new Response('{}',{status});});
+ await assert.rejects(f.get('/home/briefing'));assert.equal(f.values.get('motivefx_refresh_token'),'different-refresh');assert.equal(f.values.get('motivefx_access_token'),'different-access');assert.equal(f.calls.length,2);
+});
+test('a refresh completing after logout cannot resurrect the session',async()=>{
+ const f=fixture(()=>assert.fail('no retry'),undefined,({values})=>{values.clear();return Response.json({accessToken:'stale-access',refreshToken:'stale-refresh'});});await assert.rejects(f.get('/home/briefing'));assert.equal(f.values.size,0);assert.equal(f.calls.length,2);
 });

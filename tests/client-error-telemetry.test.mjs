@@ -1,3 +1,4 @@
+import {createRequire} from 'node:module';
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
@@ -213,4 +214,21 @@ test("client error intake rate limits each forwarded client window", async () =>
   );
   assert.equal(reset.body.accepted, true);
   assert.equal(calls.persisted.length, 22);
+});
+
+test('network context retains only fixed labels and discards all caller-supplied extras',async()=>{
+ const {POST,calls}=await loadClientErrorRoute();
+ await POST(new Request('https://motive.test/api/client-error',{method:'POST',body:JSON.stringify({requestContext:{operation:'history',method:'GET',phase:'refresh',url:'https://private.test/?token=secret',userId:'private-owner',body:{refresh_token:'secret'}}})}));
+ assert.deepEqual(JSON.parse(JSON.stringify(calls.persisted[0].metadata.requestContext)),{operation:'history',method:'GET',phase:'refresh'});assert.doesNotMatch(JSON.stringify(calls.persisted),/private-owner|private.test|token|secret/);
+ for(const context of [null,[],{operation:'private-owner',method:'GET',phase:'initial'},{operation:'history',method:'SECRET',phase:'initial'},{operation:'history',method:'GET',phase:'private-owner'}])await POST(new Request('https://motive.test/api/client-error',{method:'POST',body:JSON.stringify({requestContext:context})}));
+ assert.ok(calls.persisted.slice(1).every(e=>!('requestContext' in e.metadata)));
+});
+test('null and primitive telemetry bodies do not crash intake',async()=>{const {POST,calls}=await loadClientErrorRoute();for(const body of ['null','42','[]','true'])assert.equal((await POST(new Request('https://motive.test/api/client-error',{method:'POST',body}))).status,202);assert.equal(calls.persisted.length,4);});
+
+test('Ops groups failures by safe context while old and malformed context remain unknown',async()=>{
+ const req=createRequire(new URL('../web/package.json',import.meta.url)),runtime=req('react/jsx-runtime'),{renderToStaticMarkup}=req('react-dom/server');
+ const frames=await loadSiteModule('../packages/shared/src/error-frames.ts');let sql;
+ const row={platform:'web',surface:'terminal.network',route:'/terminal/index.html',error_name:'TypeError',message_signature:'qa-signature',app_version:'qa-build',source_frames:null,occurrences:1,first_seen:new Date('2026-12-31T00:00:00Z'),last_seen:new Date('2026-12-31T00:00:00Z')};
+ const page=await loadSiteModule('../apps/site/src/app/admin/(console)/client-errors/page.tsx',{'react/jsx-runtime':runtime,'../../../../../../../packages/shared/src/error-frames':frames,'@motivefx/database':{prisma:{$queryRawUnsafe:async(q)=>{sql=q;return [{...row,request_context:JSON.stringify({operation:'history',method:'GET',phase:'refresh'})},{...row,request_context:null},{...row,request_context:JSON.stringify({operation:'private-owner',method:'GET',phase:'secret'})}];}}}});
+ const html=renderToStaticMarkup(await page.default({searchParams:Promise.resolve({})}));assert.ok(html.includes('history / GET / refresh'));assert.ok(html.includes('Not recorded'));assert.ok(sql.includes('GROUP BY 1,2,3,4,5,6,7'));assert.doesNotMatch(html,/private-owner|secret/);
 });

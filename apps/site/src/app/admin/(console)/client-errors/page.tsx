@@ -1,3 +1,4 @@
+import {safeRequestContext} from "../../../../../../../packages/shared/src/error-frames";
 import { prisma } from "@motivefx/database";
 
 export const metadata = {
@@ -13,11 +14,16 @@ type ErrorGroup = {
   message_signature: string;
   app_version: string | null;
   source_frames: string | null;
+  request_context: string | null;
   occurrences: number;
   first_seen: Date;
   last_seen: Date;
 };
 
+function requestLabel(raw:string|null) {
+  try { const context=safeRequestContext(JSON.parse(raw??"null"));return context?`${context.operation} / ${context.method} / ${context.phase}`:"Not recorded"; }
+  catch { return "Not recorded"; }
+}
 function stamp(value: Date) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Toronto",
@@ -56,6 +62,7 @@ export default async function ClientErrorsPage({
          COALESCE("metadataJson"::jsonb->>'errorName', 'Error') AS error_name,
          COALESCE("metadataJson"::jsonb->>'messageSignature', 'unknown') AS message_signature,
          "appVersion" AS app_version,
+         "metadataJson"::jsonb->>'requestContext' AS request_context,
          MAX("metadataJson"::jsonb->>'sourceFrames') AS source_frames,
          COUNT(*)::int AS occurrences,
          MIN("observedAt") AS first_seen,
@@ -64,7 +71,7 @@ export default async function ClientErrorsPage({
        WHERE "eventName" = 'client.error'
          AND "observedAt" >= $1
          AND ($2 = 'all' OR COALESCE(platform, 'unknown') = $2)
-       GROUP BY 1,2,3,4,5,6
+       GROUP BY 1,2,3,4,5,6,7
        ORDER BY occurrences DESC, last_seen DESC
        LIMIT 200`,
       since,
@@ -150,6 +157,7 @@ export default async function ClientErrorsPage({
               <th className="px-4 py-3">Platform</th>
               <th className="px-4 py-3">Surface</th>
               <th className="px-4 py-3">Route</th>
+              <th className="px-4 py-3">Request operation / method / phase</th>
               <th className="px-4 py-3">Error</th>
               <th className="px-4 py-3">Signature</th>
               <th className="px-4 py-3">App</th>
@@ -166,12 +174,14 @@ export default async function ClientErrorsPage({
                   row.error_name,
                   row.message_signature,
                   row.app_version ?? "",
+                  row.request_context ?? "",
                 ].join("|")}
               >
                 <td className="px-4 py-3 font-semibold">{row.occurrences}</td>
                 <td className="px-4 py-3">{row.platform}</td>
                 <td className="px-4 py-3">{row.surface}</td>
                 <td className="px-4 py-3 font-mono text-xs">{row.route}</td>
+                <td className="px-4 py-3">{requestLabel(row.request_context)}</td>
                 <td className="px-4 py-3">{row.error_name}{row.source_frames && <p className="font-mono text-xs break-all">{row.source_frames}</p>}</td>
                 <td className="px-4 py-3 font-mono text-xs">{row.message_signature}</td>
                 <td className="px-4 py-3">{row.app_version ?? "—"}</td>
@@ -184,7 +194,7 @@ export default async function ClientErrorsPage({
             ))}
             {!rows.length && (
               <tr>
-                <td className="px-4 py-8 text-center text-slate-500" colSpan={8}>
+                <td className="px-4 py-8 text-center text-slate-500" colSpan={9}>
                   No client errors captured for this filter.
                 </td>
               </tr>
