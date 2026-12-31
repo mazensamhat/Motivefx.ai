@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { RecordedHistoryChart } from "./RecordedHistoryChart";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { apiGet } from "../lib/api";
 import { revealWorkspaceSection } from "../lib/workspaceNavigation";
 import { readReplayLink, replayComparisonLink } from "../lib/replayLink";
@@ -36,6 +37,7 @@ function Provenance({factor,recordedAt}:{factor:Factor|null;recordedAt:string}) 
 }
 
 export function HistoricalReplay() {
+  const requestEpoch=useRef(0);
   const saved=useMemo(()=>readReplayLink(window.location.search),[]);
   const [market,setMarket]=useState(saved?.market??"predictions"),[symbol,setSymbol]=useState(saved?.symbol??"");
   const [from,setFrom]=useState(saved?.from??""),[to,setTo]=useState(saved?.to??""),[identity,setIdentity]=useState(saved?.identity??""),[pageSize,setPageSize]=useState(saved?.pageSize??"50");
@@ -45,41 +47,43 @@ export function HistoricalReplay() {
   const [comparison,setComparison]=useState<Comparison|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null);
   const [retrievedAt,setRetrievedAt]=useState<string|null>(null);
   useEffect(()=>{
-    if(!saved)return;let active=true;setBusy(true);
+    if(!saved)return;const ticket=++requestEpoch.current;let active=true;setBusy(true);
     void apiGet<{comparison:Comparison;retrievedAt:string}>(`/intel/replay?${saved.query}&beforeId=${encodeURIComponent(saved.before)}&afterId=${encodeURIComponent(saved.after)}`).then(({comparison:result,retrievedAt:readAt})=>{
-      if(!active)return;setComparison(result);setLookup(saved.query);setBeforeId(saved.before);setAfterId(saved.after);
+      if(!active||ticket!==requestEpoch.current)return;setComparison(result);setLookup(saved.query);setBeforeId(saved.before);setAfterId(saved.after);
       setRetrievedAt(readAt);
       setRows([...new Map([result.before,result.after].map(s=>[s.id,s])).values()]);
       setCoverage("Reopened by exact recorded snapshot IDs. No bounded history page has been scanned yet.");
-    }).catch(e=>{if(active)setError(e instanceof Error?e.message:"Saved recorded comparison is unavailable; no change was inferred.");}).finally(()=>{if(active)setBusy(false);});
+    }).catch(e=>{if(active&&ticket===requestEpoch.current)setError(e instanceof Error?e.message:"Saved recorded comparison is unavailable; no change was inferred.");}).finally(()=>{if(active&&ticket===requestEpoch.current)setBusy(false);});
     return()=>{active=false;};
   },[saved]);
-  function clearLookup(){setRows([]);setLookup(null);setNext(null);setPages(0);setScanned(0);setBeforeId("");setAfterId("");setComparison(null);setError(null);setRetrievedAt(null);}
+  function clearLookup(){requestEpoch.current++;setBusy(false);setRows([]);setLookup(null);setNext(null);setPages(0);setScanned(0);setBeforeId("");setAfterId("");setComparison(null);setError(null);setRetrievedAt(null);}
   function parameters(){
     if(!from||!to)throw Error("Choose both UTC bounds before searching.");
     return new URLSearchParams({market,symbol:symbol.trim(),from:new Date(from+"Z").toISOString(),to:new Date(to+"Z").toISOString(),identity:identity.trim(),pageSize}).toString();
   }
-  async function load(more=false){
-    setBusy(true);setError(null);setComparison(null);
+  async function load(more=false,preservePair=false){
+    const ticket=++requestEpoch.current;
+    setBusy(true);setError(null);if(!preservePair)setComparison(null);
     try{
       const query=more&&lookup?lookup:parameters();
       const result=await apiGet<Page>(`/intel/replay?${query}${more&&next?`&cursor=${encodeURIComponent(next)}`:""}`);
-      setRetrievedAt(result.retrievedAt);
+      if(ticket!==requestEpoch.current)return;setRetrievedAt(result.retrievedAt);
       setRows(old=>more?[...new Map([...old,...result.snapshots].map(s=>[s.id,s])).values()]:result.snapshots);
       setLookup(query);setNext(result.nextCursor);setScanned(old=>more?old+result.scanned:result.scanned);setPages(old=>more?old+1:1);setCoverage(result.limitation);
-      if(!more){setBeforeId("");setAfterId("");}
-    }catch(e){setError(`No comparison was inferred. ${e instanceof Error?e.message:"Historical lookup unavailable."}`);if(!more){setRows([]);setLookup(null);setNext(null);}}
-    finally{setBusy(false);}
+      if(!more&&!preservePair){setBeforeId("");setAfterId("");}
+    }catch(e){if(ticket!==requestEpoch.current)return;setError(`No comparison was inferred. ${e instanceof Error?e.message:"Historical lookup unavailable."}`);if(!more){setRows([]);setLookup(null);setNext(null);}}
+    finally{if(ticket===requestEpoch.current)setBusy(false);}
   }
-  async function compare(){
-    if(!lookup||!beforeId||!afterId)return;
+  async function compare(earlier=beforeId,later=afterId){
+    if(!lookup||!earlier||!later)return;
+    const ticket=++requestEpoch.current;
     setBusy(true);setError(null);setComparison(null);
-    try{const result=await apiGet<{comparison:Comparison;retrievedAt:string}>(`/intel/replay?${lookup}&beforeId=${encodeURIComponent(beforeId)}&afterId=${encodeURIComponent(afterId)}`);setComparison(result.comparison);setRetrievedAt(result.retrievedAt);}
-    catch(e){setError(`No comparison was inferred. ${e instanceof Error?e.message:"Comparison unavailable."}`);}
-    finally{setBusy(false);}
+    try{const result=await apiGet<{comparison:Comparison;retrievedAt:string}>(`/intel/replay?${lookup}&beforeId=${encodeURIComponent(earlier)}&afterId=${encodeURIComponent(later)}`);if(ticket!==requestEpoch.current)return;setComparison(result.comparison);setRetrievedAt(result.retrievedAt);}
+    catch(e){if(ticket!==requestEpoch.current)return;setError(`No comparison was inferred. ${e instanceof Error?e.message:"Comparison unavailable."}`);}
+    finally{if(ticket===requestEpoch.current)setBusy(false);}
   }
   return <section className="historical-replay" aria-labelledby="historical-replay-heading">
-    <header><span className="v2-eyebrow">RECORDED HISTORY</span><h3 id="historical-replay-heading">Revisit a recorded score</h3><p>Find an instrument in a UTC date range, then compare two stored snapshots. Scores, model versions and timestamps are read as stored, without rerunning the model.</p><a href={comparison&&lookup?replayComparisonLink(window.location.pathname,lookup,comparison.before.id,comparison.after.id):`${window.location.pathname}?replay=history#v2-track-record`}>Open focused historical research</a></header>
+    <header><span className="v2-eyebrow">RECORDED HISTORY</span><h3 id="historical-replay-heading">Revisit a recorded score</h3><p>Find an instrument in a UTC date range, then compare two stored snapshots. Scores, model versions and timestamps are read as stored, without rerunning the model.</p><a href={comparison&&lookup?replayComparisonLink(window.location.pathname,lookup,comparison.before.id,comparison.after.id):saved?replayComparisonLink(window.location.pathname,saved.query,saved.before,saved.after):`${window.location.pathname}?replay=history#v2-track-record`}>Open focused historical research</a></header>
     <form onSubmit={e=>{e.preventDefault();void load();}}>
       <fieldset disabled={busy} className="history-query">
         <legend>Historical lookup</legend>
@@ -96,13 +100,13 @@ export function HistoricalReplay() {
     {retrievedAt&&<p className="history-note">Records retrieved: {utc(retrievedAt)}. This retrieval time is separate from the original recorded timestamps.</p>}
     {error&&<p role="alert" className="history-warning">{error}</p>}
     {lookup&&<div className="history-results" aria-live="polite">
-      <p>{rows.length} identified snapshots loaded · {scanned} rows scanned · {pages}/{MAX_PAGES} pages. {coverage}</p>
+      {saved&&lookup&&pages===0&&<button type="button" className="btn" disabled={busy} onClick={()=>void load(false,true)}>Load timeline for this range</button>}<p>{rows.length} identified snapshots loaded · {scanned} rows scanned · {pages}/{MAX_PAGES} pages. {coverage}</p>
       {!rows.length&&<p>No identified records in this page. {next?"Try the next page or narrow the range.":"Check the exact instrument, identity and UTC bounds; missing records are not a zero change."}</p>}
-      {rows.length>0&&<div className="history-selection">
+      {rows.length>0&&<><RecordedHistoryChart rows={rows} busy={busy} onCompare={(a,b)=>{setBeforeId(a);setAfterId(b);void compare(a,b);}}/><div className="history-selection">
         <label>Earlier snapshot<select aria-label="Earlier snapshot" disabled={busy} value={beforeId} onChange={e=>{setBeforeId(e.target.value);setComparison(null);}}><option value="">Select recorded snapshot</option>{rows.map(row=><option key={row.id} value={row.id}>{utc(row.recordedAt)} · {number(row.score)} · {row.engineVersion??"Unknown version"}</option>)}</select></label>
         <label>Later snapshot<select aria-label="Later snapshot" disabled={busy} value={afterId} onChange={e=>{setAfterId(e.target.value);setComparison(null);}}><option value="">Select recorded snapshot</option>{rows.map(row=><option key={row.id} value={row.id}>{utc(row.recordedAt)} · {number(row.score)} · {row.engineVersion??"Unknown version"}</option>)}</select></label>
         <button type="button" className="btn" disabled={busy||!beforeId||!afterId} onClick={()=>void compare()}>Compare recorded snapshots</button>
-      </div>}
+      </div></>}
       {next&&<button type="button" className="btn" disabled={busy||pages>=MAX_PAGES} onClick={()=>void load(true)}>Load next page</button>}
       {next&&pages>=MAX_PAGES&&<p>Page budget reached. Narrow the UTC range to continue; history has not been exhausted.</p>}
     </div>}

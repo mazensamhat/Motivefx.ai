@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createRequire} from 'node:module';
+import {loadSiteModule} from './load-site-module.mjs';
+const req=createRequire(new URL('../web/package.json',import.meta.url));const React=req('react'),runtime=req('react/jsx-runtime'),{renderToStaticMarkup}=req('react-dom/server');
+const chart=await loadSiteModule('../web/src/components/RecordedHistoryChart.tsx',{'react':React,'react/jsx-runtime':runtime});
+const row=(id,date,score,extra={})=>({id,recordedAt:date,score,evidenceConfidence:65,engineVersion:'V4',stance:'Mild Constructive',identity:'same-market',market:'predictions',...extra});
+const rows=[row('a','2026-10-14T10:27:34.921Z',66),row('b','2026-10-14T12:37:07.216Z',63),row('c','2026-10-14T12:59:43.783Z',59)];
+test('history sorts actual timestamps and preserves stable simultaneous identities',()=>{const points=chart.historyPoints([rows[2],rows[0],rows[1],rows[0],row('same-time',rows[1].recordedAt,0),row('invalid','invalid',42)]);assert.equal(points.length,4);assert.equal(points[0].id,'a');assert.equal(points[3].id,'c');assert.equal(points.find(p=>p.id==='same-time').score,0);});
+test('prior comparison requires strictly earlier same identity and model',()=>{assert.equal(chart.priorPoint(rows,rows[1]).id,'a');assert.equal(chart.priorPoint(rows,rows[0]),undefined);for(const change of [{identity:null},{identity:'other'},{engineVersion:'V5'},{market:'stocks'}])assert.equal(chart.priorPoint(rows,{...rows[2],...change}),undefined);});
+test('rendered chart retains genuine scores, accessible points and explicit limits',()=>{const html=renderToStaticMarkup(runtime.jsx(chart.RecordedHistoryChart,{rows,busy:false,onCompare:()=>{throw Error('no request during render');}}));assert.ok(html.includes('timestamp-proportional'));assert.ok(html.includes('Points only'));assert.ok(html.includes('Select recorded timestamp'));assert.ok(html.includes('score 66'));assert.ok(html.includes('score 59'));assert.ok(html.includes('Evidence confidence'));assert.ok(html.includes('Model:'));assert.ok(!html.includes('<polyline'));assert.ok(html.includes('tabindex="0"'));});
+test('missing is unknown and real zero is retained',()=>{for(const score of [null,0]){const html=renderToStaticMarkup(runtime.jsx(chart.RecordedHistoryChart,{rows:[row('x','2026-10-14T00:00:00Z',score)],busy:false,onCompare:()=>{}}));assert.ok(html.includes(score===null?'Unknown/100':'0/100'));assert.ok(html.includes('No strictly earlier compatible'));}});
