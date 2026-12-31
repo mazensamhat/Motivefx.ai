@@ -1,3 +1,4 @@
+import { ScoreHistoryLink } from "./ScoreHistoryLink";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BellRing, ChevronDown, ChevronUp, History, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import type { HomeBriefing, IntelAlert } from "../types";
@@ -35,6 +36,7 @@ export function MotiveTrackRecord(){
           <small>{row.stance?"Model view: "+row.stance.replace(/_/g," "):"Stance unavailable"}{row.confidence!=null?" · evidence confidence "+Math.round(row.confidence)+"/100":""}</small>
           <span className="v2-replay-expand">{expanded===`${row.market??"unknown"}:${row.symbol}`?<ChevronUp size={15}/>:<ChevronDown size={15}/>} {expanded===`${row.market??"unknown"}:${row.symbol}`?"Hide timeline":"Open timeline"}</span>
         </button>
+        <ScoreHistoryLink market={row.market??undefined} symbol={row.symbol} recordedAt={row.recordedAt}/>
         {expanded===`${row.market??"unknown"}:${row.symbol}`&&<div className="v2-replay-timeline">{row.history.map((point,i)=><div key={point.recordedAt+i}><span>Snapshot recorded</span><time dateTime={point.recordedAt}>{new Date(point.recordedAt).toLocaleString()}</time><span>Model: {point.engineVersion}</span><strong>Motive Signal {point.motiveSignal==null?"—":point.motiveSignal}/100</strong><span>{point.confidence!=null?"Evidence confidence "+Math.round(point.confidence)+"/100":"Evidence confidence unavailable"}</span>{point.evidence.length>0&&<ul>{point.evidence.map((ev,j)=><li key={j}>{ev.provider??"Provider unavailable"} · {ev.group?ev.group.replace(/_/g," ").toLowerCase():"Evidence group unavailable"}<br/>{ev.observedAt?<>Source observed: <time dateTime={ev.observedAt}>{new Date(ev.observedAt).toLocaleString()}</time></>:"Source observation time unavailable"}</li>)}</ul>}{point.outcomes.length>0&&point.outcomes.map((o)=><p key={o.id} className="v2-replay-outcome">Outcome: <b>{o.outcome}</b>{o.realizedReturnPct!=null?" · "+o.realizedReturnPct.toFixed(2)+"% observed return":""} · {o.horizonDays}d horizon</p>)}</div>)}</div>}
       </article>)}</div>
       {(data.recentOutcomes??[]).length>0&&<><h3 className="v2-subhead">Recently resolved outcomes</h3><div className="v2-outcome-list">{(data.recentOutcomes??[]).slice(0,8).map((o)=><div key={o.id}><strong>{o.symbol}</strong><span>{o.outcome}</span><span>{o.horizonDays}d</span><span>{o.realizedReturnPct==null?"—":o.realizedReturnPct.toFixed(2)+"%"}</span></div>)}</div></>}

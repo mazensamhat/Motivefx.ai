@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadSiteModule} from './load-site-module.mjs';
-const radar=await loadSiteModule('../web/src/components/OpportunityRadarBoard.tsx',{'react':{},'react/jsx-runtime':{},'lucide-react':{}});
+const radar=await loadSiteModule('../web/src/components/OpportunityRadarBoard.tsx',{'react':{},'react/jsx-runtime':{},'lucide-react':{},'./ScoreHistoryLink':{ScoreHistoryLink:()=>null}});
 const opportunity=(patch={})=>({id:'n',symbol:'NVDA',module:'trades',title:'Observed context',confidence:65,riskLevel:'medium',reasons:['A supplied source observation'],signals:[],...patch});
 const theme=(patch={})=>({id:'theme-n',theme:'Semiconductors',probability:65,confidence:70,direction:'up',supportingFactors:['A supplied source observation'],relatedSymbols:[],beneficiaries:[],...patch});
 

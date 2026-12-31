@@ -1,3 +1,4 @@
+import { ScoreHistoryLink } from "./ScoreHistoryLink";
 import { useState } from "react";
 import { BookmarkPlus, Check, Copy, ExternalLink, Share2 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
@@ -66,7 +67,7 @@ export function IntelActionBar({ shareText, journalNote, journalMeta }: Props) {
   }
 
   return (
-    <div className="intel-action-bar">
+    <div className="intel-action-bar"><ScoreHistoryLink market={journalMeta?.module} symbol={journalMeta?.symbol} />
       {journalNote && journalEnabled && (
         <button
           type="button"

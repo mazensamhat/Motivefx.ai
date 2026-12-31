@@ -1,3 +1,4 @@
+import { ScoreHistoryLink } from "./ScoreHistoryLink";
 import { ArrowRight, Bot, CalendarDays, ShieldAlert, Sparkles, TrendingUp } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useHomeBriefing } from "../hooks/useHomeBriefing";
@@ -152,7 +153,7 @@ export function MotiveV2Home({ onNavigate }: Props) {
               <div className="v2-pick-meta"><span>{reportedScore(o.modelConfidence) != null ? `Reported confidence ${reportedScore(o.modelConfidence)}/100` : "Evidence confidence not provided"}</span><span>{riskLabel(o.riskLevel)}</span></div>
               <p>{o.reasons?.[0] ?? o.title}</p>
               {o.dataQuality && <small>{o.dataQuality.provider} · {o.dataQuality.kind === "derived" ? "Derived proxy" : "Observed source"} · {o.dataQuality.freshness}</small>}
-              <div className="home-pick-actions">
+              <div className="home-pick-actions"><ScoreHistoryLink market={o.module} symbol={o.symbol} />
                 <button type="button" className="btn" onClick={() => setReview({ type: "opportunity", source: o })}>Review</button>
                 <button type="button" className="btn" aria-label={`Add ${o.symbol} to portfolio`} disabled={!opportunityKind(o.module)} onClick={() => setReview({ type: "opportunity", source: o, adding: true })}>Add to portfolio</button>
                 <button type="button" className="btn" onClick={() => ask(`Review the ${o.module} briefing item ${o.symbol}: ${o.title}. Separate the source signal from a calibrated probability.`)}>Ask Motive</button>

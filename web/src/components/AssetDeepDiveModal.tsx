@@ -1,3 +1,4 @@
+import { ScoreHistoryLink } from "./ScoreHistoryLink";
 import { useState } from "react";
 import {
   BarChart3,
@@ -193,7 +194,7 @@ export function AssetDeepDiveModal({ payload, module, onClose }: Props) {
             </div>
 
             {payload.scorecard && (
-              <MotiveScorecardPanel scorecard={payload.scorecard} accent={brand.accent} />
+              <><ScoreHistoryLink market={module} symbol={payload.linkSymbol} /><MotiveScorecardPanel scorecard={payload.scorecard} accent={brand.accent} /></>
             )}
           </div>
 
