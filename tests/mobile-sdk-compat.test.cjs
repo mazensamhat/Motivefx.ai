@@ -16,7 +16,7 @@ const os=require('node:os');
 test('patched Expo glob preserves literal metacharacter directories and sibling coverage',async()=>{
   const configReq=createRequire(req.resolve('@expo/config/package.json'));
   const glob=configReq('glob');
-  assert.equal(configReq('glob/package.json').version,'15.0.5');
+  assert.equal(configReq('glob/package.json').version,'15.0.14');
   const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'motivefx-glob-regression-'));
   try{
     const names=['a[b]','ab','x{y,z}','xy','!(y)','y','keep1','keep2'];
