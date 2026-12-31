@@ -61,5 +61,18 @@ with sync_playwright() as p:
   assert not errors,errors
   reports.append(dict(width=width,points=3,comparisons=[-3,-4,-7],pointSelectionRequests=0,explicitCompareRequests=1,data='Controlled fixtures, not production capture'))
   ctx.close()
+ # A contextual instrument link cannot identify a clicked observation beyond the loaded first page.
+ from datetime import datetime,timedelta,timezone
+ many=[{**rows[0], 'id':f'page-{i}','recordedAt':(datetime(2026,10,1,tzinfo=timezone.utc)+timedelta(hours=i)).isoformat().replace('+00:00','Z'),'score':40+i} for i in range(51)]
+ paged_init=init.replace(json.dumps(rows),json.dumps(many)).replace("snapshots:rows,scanned:3,pageSize:50,hasMore:false,nextCursor:null","snapshots:rows.slice(0,50),scanned:50,pageSize:50,hasMore:true,nextCursor:'qa-next'")
+ ctx,page,errors=r.render(browser,390,'web',False,entry_hash='?replay=history&replay_market=predictions&replay_symbol=QA&replay_from=2026-10-01T00:00:00Z&replay_to=2026-12-31T00:00:00Z#v2-track-record',ready_selector='body',extra_init=paged_init)
+ page.wait_for_function("document.querySelectorAll('.history-chart-point').length===50")
+ assert 'not an exact clicked observation' in page.locator('.historical-replay').inner_text()
+ assert 'originating score may not be loaded' in page.locator('.historical-replay').inner_text()
+ assert page.get_by_label('Select recorded timestamp',exact=True).input_value()=='page-49'
+ assert len(page.evaluate('window.__replayCalls'))==1
+ assert page.get_by_role('button',name='Load next page',exact=True).is_visible()
+ assert not errors,errors
+ ctx.close()
  browser.close()
 (OUT/'report.json').write_text(json.dumps(reports,indent=2));print('PASS',reports)

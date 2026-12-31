@@ -1,8 +1,8 @@
 import {useMemo,useState,useRef,useEffect} from 'react';
-export type HistoryPoint={id:string;recordedAt:string;score:number|null;evidenceConfidence:number|null;engineVersion:string|null;stance:string|null;identity:string|null;market:string|null};
+export type HistoryPoint={id:string;symbol:string|null;identityProvider:string|null;recordedAt:string;score:number|null;evidenceConfidence:number|null;engineVersion:string|null;stance:string|null;identity:string|null;market:string|null};
 const valid=(n:number|null)=>n!=null&&Number.isFinite(n)&&n>=0&&n<=100;
 export function historyPoints(rows:HistoryPoint[]){return [...new Map(rows.filter(r=>Number.isFinite(Date.parse(r.recordedAt))).map(r=>[r.id,r])).values()].sort((a,b)=>Date.parse(a.recordedAt)-Date.parse(b.recordedAt)||a.id.localeCompare(b.id));}
-export function priorPoint(rows:HistoryPoint[],point:HistoryPoint){if(!point.market||!point.identity||!point.engineVersion)return undefined;return [...rows].reverse().find(r=>Date.parse(r.recordedAt)<Date.parse(point.recordedAt)&&r.engineVersion!=null&&r.engineVersion===point.engineVersion&&r.market===point.market&&r.identity!=null&&r.identity===point.identity);}
+export function priorPoint(rows:HistoryPoint[],point:HistoryPoint){if(!point.market||!point.identity||!point.engineVersion||!point.identityProvider||!point.symbol)return undefined;return [...rows].reverse().find(r=>Date.parse(r.recordedAt)<Date.parse(point.recordedAt)&&r.engineVersion!=null&&r.engineVersion===point.engineVersion&&r.market===point.market&&r.identity!=null&&r.identity===point.identity&&r.identityProvider===point.identityProvider&&r.symbol===point.symbol);}
 export function historyValueRange(values:(number|null)[],focused:boolean){
  const known=values.filter((n):n is number=>valid(n));
  if(!focused||!known.length)return {min:0,max:100};
@@ -26,7 +26,7 @@ export function RecordedHistoryChart({rows,busy,onCompare}:{rows:HistoryPoint[];
  return <section className={`history-chart ${expanded?'history-chart-expanded':''}`} aria-label="Recorded score history chart">
   <header className="history-chart-toolbar"><div><span className="v2-eyebrow">OBSERVATION TIMELINE</span><h4>How the recorded view changed</h4></div><button type="button" className="btn" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?'Reset size':'Expand chart'}</button></header>
   {point&&<div className="history-chart-kpis" aria-live="polite">
-   <div><span>Stored score</span><strong>{valid(point.score)?point.score:'Unknown'}<small>/100</small></strong></div>
+   <div><span>Selected loaded score</span><strong>{valid(point.score)?point.score:'Unknown'}<small>/100</small></strong></div>
    <div><span>Evidence confidence</span><strong>{valid(point.evidenceConfidence)?point.evidenceConfidence:'Unknown'}<small>/100</small></strong></div>
    <div><span>Vs prior loaded</span><strong className={`history-change is-${tone}`}>{delta==null?'Unknown':delta===0?'0':`${delta>0?'+':''}${delta}`}<small>{delta==null?'':delta===0?'unchanged':'pts'}</small></strong></div>
   </div>}
