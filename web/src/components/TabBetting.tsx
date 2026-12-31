@@ -138,7 +138,7 @@ export function TabBetting() {
 
   return (
     <>
-      <DeepScanModal scan={deepScan} onDismiss={dismissScan} />
+      <DeepScanModal market="sports" scan={deepScan} onDismiss={dismissScan} />
       <ModuleIntelStrip tab="betting" />
       {simMode && <SimulationBanner module="betting" />}
       <div className="mf-stat-row">
@@ -203,7 +203,7 @@ export function TabBetting() {
             simulationMode={simMode}
           />
         )}
-        <AiAdvisor
+        <AiAdvisor market="sports"
           summary={result?.summary}
           aiNarrative={result?.ai_narrative}
           recommendations={result?.recommendations ?? []}

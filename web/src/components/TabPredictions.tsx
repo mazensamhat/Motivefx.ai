@@ -113,7 +113,7 @@ export function TabPredictions() {
 
   return (
     <>
-      <DeepScanModal scan={deepScan} onDismiss={dismissScan} />
+      <DeepScanModal market="predictions" scan={deepScan} onDismiss={dismissScan} />
       <ModuleIntelStrip tab="predictions" />
       {simMode && <SimulationBanner module="predictions" />}
       <PortfolioOverview
@@ -138,7 +138,7 @@ export function TabPredictions() {
             simulationMode={simMode}
           />
         )}
-        <AiAdvisor
+        <AiAdvisor market="predictions"
           summary={result?.summary}
           aiNarrative={result?.ai_narrative}
           recommendations={result?.recommendations ?? []}

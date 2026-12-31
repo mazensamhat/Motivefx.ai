@@ -1,3 +1,4 @@
+import {ScoreHistoryLink} from "./ScoreHistoryLink";
 import { Brain, Check, HelpCircle, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useGenerationalProfile } from "../hooks/useGenerationalProfile";
@@ -24,6 +25,7 @@ function riskFromConfidence(confidence: number): string {
 }
 
 interface Props {
+  market?:string;
   summary?: string;
   aiNarrative?: string;
   recommendations: Recommendation[];
@@ -45,6 +47,7 @@ export function AiAdvisor({
   holdingsCount = 0,
   analyzeError,
   onAnalyze,
+  market,
   ratingContext = "markets",
 }: Props) {
   const { profile } = useGenerationalProfile();
@@ -109,6 +112,7 @@ export function AiAdvisor({
       {explain && (
         <AiExplainModal
           {...explain}
+          module={market}
           action={explain.action}
           ratingContext={ratingContext}
           onClose={() => setExplain(null)}
@@ -132,7 +136,7 @@ export function AiAdvisor({
             />
             <div className="advisor-diagnostic-copy">
               <span className="advisor-diagnostic-label">Motive Signal</span>
-              <p className="advisor-diagnostic-score">{formatMotiveSignalScore(topRating.score)}</p>
+              <p className="advisor-diagnostic-score">{formatMotiveSignalScore(topRating.score)}</p><ScoreHistoryLink market={market} symbol={top.symbol}/>
               <p className={`advisor-diagnostic-sentiment ${sentimentBadgeClass(topRating.tier)}`}>
                 {topRating.label}
               </p>
@@ -200,12 +204,12 @@ export function AiAdvisor({
             <>
               <div className="section-label">Market intelligence highlights</div>
               {picks.map((p, i) => (
-                <AdvisorRow key={`pick-${i}`} rec={p} ratingContext={ratingContext} onExplain={setExplain} />
+                <AdvisorRow key={`pick-${i}`} rec={p} ratingContext={ratingContext} market={market} onExplain={setExplain} />
               ))}
             </>
           )}
           {recommendations.map((r, i) => (
-            <AdvisorRow key={i} rec={r} ratingContext={ratingContext} onExplain={setExplain} />
+            <AdvisorRow key={i} rec={r} ratingContext={ratingContext} market={market} onExplain={setExplain} />
           ))}
         </div>
       </div>
@@ -214,10 +218,12 @@ export function AiAdvisor({
 }
 
 function AdvisorRow({
+  market,
   rec,
   ratingContext,
   onExplain,
 }: {
+  market?:string;
   rec: Recommendation;
   ratingContext: MotiveRatingContext;
   onExplain: (v: {
@@ -254,7 +260,7 @@ function AdvisorRow({
         )
       }
       actions={
-        <div className="advisor-row-actions">
+        <div className="advisor-row-actions"><ScoreHistoryLink market={market} symbol={rec.symbol}/>
           <RiskBadge level={risk} className="advisor-risk-pill" context={rec.headline} />
           <button
             type="button"

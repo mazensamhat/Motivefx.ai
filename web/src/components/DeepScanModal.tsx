@@ -1,7 +1,9 @@
+import {ScoreHistoryLink} from "./ScoreHistoryLink";
 import type { DeepScan } from "../types";
 
 interface Props {
   scan: DeepScan | null;
+  market?:string;
   onDismiss: () => void;
 }
 
@@ -11,7 +13,7 @@ const VERDICT_LABEL: Record<string, string> = {
   neutral: "Neutral trend",
 };
 
-export function DeepScanModal({ scan, onDismiss }: Props) {
+export function DeepScanModal({ scan, onDismiss, market }: Props) {
   if (!scan) return null;
 
   const verdictClass =
@@ -41,7 +43,7 @@ export function DeepScanModal({ scan, onDismiss }: Props) {
         ) : (
           <p className="deep-scan-conclusion verdict-neutral">Market read: informational context only</p>
         )}
-        <div className="deep-scan-meta">
+        <ScoreHistoryLink market={market} label="Browse score history"/><div className="deep-scan-meta">
           <span>Signal lens: {action}</span>
           <span>{confidence != null ? `${confidence}% signal strength` : "Signal strength unavailable"}</span>
         </div>

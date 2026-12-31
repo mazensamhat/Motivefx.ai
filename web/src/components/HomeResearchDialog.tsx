@@ -1,3 +1,4 @@
+import {ScoreHistoryLink} from "./ScoreHistoryLink";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -103,7 +104,7 @@ export function HomeResearchDialog({ target, opportunities, generatedAt, onSelec
         <button type="button" className="btn-icon" aria-label="Close research detail" onClick={onClose}><X size={20}/></button></header>
       {opp && <p>{opp.title}</p>}
       <p><strong>{theme ? "Theme signal" : "Motive Signal"}: {score ?? "Not available"}{score != null ? "/100" : ""}</strong>. This is not a calibrated win probability.</p>
-      {opp && <p>Risk reported by the source: {opp.riskLevel || "Not provided"}.</p>}
+      <ScoreHistoryLink market={opp?.module} symbol={opp?.symbol}/>{opp && <p>Risk reported by the source: {opp.riskLevel || "Not provided"}.</p>}
       {opp?.dataQuality && <p>Source: {opp.dataQuality.provider} · {opp.dataQuality.kind === "derived" ? "derived proxy" : "observed"} · {opp.dataQuality.freshness}. Observed: {opp.dataQuality.observedAt ?? "not provided"}. {opp.dataQuality.independentSources} independent source; model factors are not separate sources.</p>}
       {opp?.relevance && <p>{opp.relevance}</p>}
       {theme?.timing && <p>Horizon: {theme.timing}</p>}

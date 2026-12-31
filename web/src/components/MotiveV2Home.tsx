@@ -124,7 +124,7 @@ export function MotiveV2Home({ onNavigate }: Props) {
           <div><span>Growing risks</span><strong>{b.highRiskAlerts}</strong></div>
           <div><span>Market confidence</span><strong>{b.marketConfidence}</strong></div>
         </div>
-        <div className="v2-signal-list">
+        <ScoreHistoryLink label="Browse recorded instrument scores"/><p className="history-note">Composite and theme scores do not have an established instrument archive.</p><div className="v2-signal-list">
           {(b.probabilityViews ?? []).filter((v) => v.id.startsWith("theme-")).slice(0, 4).map((v) => (
             <button type="button" key={v.id} onClick={() => setReview({ type: "theme", source: v })}>
               <span>{v.theme}</span>
