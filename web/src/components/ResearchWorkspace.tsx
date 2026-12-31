@@ -1,3 +1,4 @@
+import {ScoreHistoryLink} from "./ScoreHistoryLink";
 import {lazy,Suspense,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,ArrowUpRight,BookOpen,Check,ChevronRight,Compass,FileText,Flag,Focus,Pause,Play,Plus,Search,ShieldCheck,X} from "lucide-react";
 import {useAuth} from "../hooks/useAuth";
@@ -97,7 +98,7 @@ export function ResearchWorkspace({briefing:b,onReview,onNavigate,onPrefsChanged
             <div><dt>Reported source</dt><dd>{focused.provider}</dd></div>
             <div><dt>Observed</dt><dd>{stamp(focused.observedAt)}</dd></div>
             <div><dt>{historical?"Freshness when recorded":"Source freshness"}</dt><dd>{focused.freshness}</dd></div>
-            <div><dt>Motive Signal</dt><dd>{focused.score==null?"Unavailable":`${focused.score}/100`} <small>Model context, not a win probability</small></dd></div>
+            <div><dt>Motive Signal</dt><dd>{focused.score==null?"Unavailable":`${focused.score}/100`} <small>Model context, not a win probability</small> <ScoreHistoryLink market={focused.market} symbol={focused.symbol} recordedAt={focusedEntry?.recordedAt}/></dd></div>
           </dl>
           {!!focusedEntry?.recordedIn.length&&<p className="research-caption">Recorded {stamp(focusedEntry.recordedAt)} · {focusedEntry.recordedIn.map(item=>item.question).join("; ")}. A recorded copy is not a new provider update or independent corroboration.</p>}
           <h4>Conflicting or missing evidence</h4><ul>{focused.limitations.map((item,index)=><li key={index}>{item}</li>)}</ul>

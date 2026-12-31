@@ -85,7 +85,7 @@ export function TabPenny() {
 
   return (
     <>
-      <DeepScanModal scan={deepScan} onDismiss={dismissScan} />
+      <DeepScanModal market="penny" scan={deepScan} onDismiss={dismissScan} />
       {portfolioActionError ? <div className="error">{portfolioActionError}</div> : null}
       <ModuleIntelStrip tab="penny" />
       <FeatureGate feature="portfolio_intelligence">
@@ -121,7 +121,7 @@ export function TabPenny() {
             onHoldingsChange={setHoldingsCount}
             onAnalyzed={(d) => applyResult(d, true)}
           />
-          <AiAdvisor
+          <AiAdvisor market="penny"
             summary={result?.summary}
             aiNarrative={result?.ai_narrative}
             recommendations={result?.recommendations ?? []}
@@ -134,7 +134,7 @@ export function TabPenny() {
       </FeatureGate>
       {!hasFeature("portfolio_intelligence") && (
         <div className="grid-2" style={{ marginBottom: "1rem" }}>
-          <AiAdvisor
+          <AiAdvisor market="penny"
             summary={result?.summary}
             aiNarrative={result?.ai_narrative}
             recommendations={result?.recommendations ?? []}

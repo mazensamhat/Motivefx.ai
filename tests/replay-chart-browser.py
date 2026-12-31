@@ -29,7 +29,7 @@ with sync_playwright() as p:
   picker.select_option('qa-0')
   assert page.get_by_role('button',name='Open factor details and compare with prior',exact=True).is_disabled()
   picker.select_option('qa-1')
-  assert '63/100' in page.locator('.history-chart-detail').inner_text()
+  assert '63/100' in ''.join(page.locator('.history-chart-kpis').inner_text().split())
   assert len(page.evaluate('window.__replayCalls'))==calls
   page.get_by_role('button',name='Evidence confidence · squares',exact=True).click()
   assert page.locator('.history-chart-point rect').count()==3
@@ -37,10 +37,16 @@ with sync_playwright() as p:
   page.get_by_role('button',name='Open factor details and compare with prior',exact=True).click()
   page.get_by_text('Stored score change: -3',exact=True).wait_for()
   assert len(page.evaluate('window.__replayCalls'))==calls+1
+  page.locator('.history-compare-options > summary').click()
   for a,b,delta in [('qa-1','qa-2','-4'),('qa-0','qa-2','-7')]:
    page.get_by_label('Earlier snapshot',exact=True).select_option(a);page.get_by_label('Later snapshot',exact=True).select_option(b);page.get_by_role('button',name='Compare recorded snapshots',exact=True).click();page.get_by_text('Stored score change: '+delta,exact=True).wait_for()
   page.locator('.history-chart-point').first.focus();page.keyboard.press('ArrowRight');assert page.locator('.history-chart-point').nth(1).evaluate('(e)=>e===document.activeElement')
   assert page.locator('.history-chart').evaluate('(e)=>e.scrollWidth<=e.clientWidth+2')
+  page.get_by_role('button',name='Focus visible values',exact=True).click()
+  assert '50–75 focused scale' in page.locator('.history-chart-scale').inner_text()
+  assert len(page.evaluate('window.__replayCalls'))==calls+3
+  page.get_by_role('button',name='Reset to 0–100',exact=True).click()
+  assert '0–100 full scale' in page.locator('.history-chart-scale').inner_text()
   page.locator('.history-chart').screenshot(path=str(OUT/f'chart-{width}.png'))
   if width==1440:
    page.evaluate('window.__qaDelay=true;window.__qaDelayCount=0')

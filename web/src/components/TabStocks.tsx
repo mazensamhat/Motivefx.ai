@@ -87,7 +87,7 @@ export function TabStocks() {
 
   return (
     <>
-      <DeepScanModal scan={deepScan} onDismiss={dismissScan} />
+      <DeepScanModal market="stocks" scan={deepScan} onDismiss={dismissScan} />
       {portfolioActionError ? <div className="error">{portfolioActionError}</div> : null}
       <ModuleIntelStrip tab="stocks" />
       <FeatureGate feature="portfolio_intelligence">
@@ -106,7 +106,7 @@ export function TabStocks() {
             onHoldingsChange={setHoldingsCount}
             onAnalyzed={(d) => applyResult(d, true)}
           />
-          <AiAdvisor
+          <AiAdvisor market="stocks"
             summary={result?.summary}
             aiNarrative={result?.ai_narrative}
             recommendations={result?.recommendations ?? []}
@@ -119,7 +119,7 @@ export function TabStocks() {
       </FeatureGate>
       {!hasFeature("portfolio_intelligence") && (
         <div className="grid-2" style={{ marginBottom: "1rem" }}>
-          <AiAdvisor
+          <AiAdvisor market="stocks"
             summary={result?.summary}
             aiNarrative={result?.ai_narrative}
             recommendations={result?.recommendations ?? []}

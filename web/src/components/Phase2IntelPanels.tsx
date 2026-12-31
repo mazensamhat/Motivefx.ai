@@ -1,3 +1,4 @@
+import {ScoreHistoryLink} from "./ScoreHistoryLink";
 import { useState } from "react";
 import { Bell, GitBranch, Plus, Radar, Sparkles, Zap } from "lucide-react";
 import type {
@@ -320,7 +321,7 @@ export function Phase2IntelPanels({
           <div className="phase2-genome-grid">
             {(briefing.marketGenomes ?? []).slice(0, 4).map((g) => (
               <article key={`${g.module}-${g.symbol}`} className="phase2-genome">
-                <strong>{g.symbol}</strong>
+                <strong>{g.symbol}</strong><ScoreHistoryLink market={g.module} symbol={g.symbol}/>
                 <p className="phase2-muted">Reported source: {g.provider ?? "Source not provided"}<br/>Observed: {g.observedAt && Number.isFinite(Date.parse(g.observedAt)) ? <time dateTime={g.observedAt}>{observedStamp(g.observedAt)}</time> : "Unavailable"}</p>
                 <dl className="phase2-genome-traits">{(g.traits ?? []).slice(0,8).map((trait,index)=><div key={`${trait.key}-${index}`}><dt>{({signal_strength:"Signal strength /100",reported_context:"Reported context"} as Record<string,string>)[trait.key]??trait.key.replaceAll("_"," ")}</dt><dd>{trait.value}</dd></div>)}</dl>
                 <p className="phase2-muted">{g.coverageNote ?? "Source provenance is unavailable for this record. Treat it as unverified context."}</p>
@@ -365,7 +366,7 @@ function ThemeCard({
         </ul>
         {onOpen && <p className="phase2-theme-tap">Tap for related watches →</p>}
       </button>
-      <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onWatch}>
+      <ScoreHistoryLink label="Browse score history"/><button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onWatch}>
         + Watch theme
       </button>
     </article>
