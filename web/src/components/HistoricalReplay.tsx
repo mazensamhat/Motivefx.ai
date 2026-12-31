@@ -79,7 +79,7 @@ export function HistoricalReplay() {
     finally{setBusy(false);}
   }
   return <section className="historical-replay" aria-labelledby="historical-replay-heading">
-    <header><span className="v2-eyebrow">RECORDED HISTORY</span><h3 id="historical-replay-heading">Revisit a recorded score</h3><p>Find an instrument in a UTC date range, then compare two stored snapshots. Scores, model versions and timestamps are read as stored, without rerunning the model.</p><a href={`${window.location.pathname}?replay=history#v2-track-record`}>Open focused historical research</a></header>
+    <header><span className="v2-eyebrow">RECORDED HISTORY</span><h3 id="historical-replay-heading">Revisit a recorded score</h3><p>Find an instrument in a UTC date range, then compare two stored snapshots. Scores, model versions and timestamps are read as stored, without rerunning the model.</p><a href={comparison&&lookup?replayComparisonLink(window.location.pathname,lookup,comparison.before.id,comparison.after.id):`${window.location.pathname}?replay=history#v2-track-record`}>Open focused historical research</a></header>
     <form onSubmit={e=>{e.preventDefault();void load();}}>
       <fieldset disabled={busy} className="history-query">
         <legend>Historical lookup</legend>
