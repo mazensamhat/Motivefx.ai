@@ -48,7 +48,7 @@ export function TabBetting() {
   const lines = useApi<{
     items: LineMove[];
     source?: "live" | "demo";
-    provider?: "sharp_api" | "the_odds_api" | null;
+    provider?: "sharp_api" | "the_odds_api" | "mixed" | null;
     updatedAt?: string;
     error?: string | null;
     quota?: {
@@ -62,7 +62,7 @@ export function TabBetting() {
     updatedAt?: string;
     error?: string | null;
     derivedNote?: string | null;
-    provider?: "sharp_api" | "the_odds_api" | null;
+    provider?: "sharp_api" | "the_odds_api" | "mixed" | null;
   }>(`/betting/sharp-action${sportQuery}`, 300_000);
   const { result, loading, deepScan, analyze, applyResult, dismissScan } = useAutoAnalyze("betting", enabled);
 
@@ -226,19 +226,20 @@ export function TabBetting() {
                     ? "Live · SharpAPI"
                     : lines.data?.provider === "the_odds_api"
                       ? "Live · Odds API"
-                      : "Live"
+                      : lines.data?.provider === "mixed"
+                        ? "Live · SharpAPI + Odds API"
+                        : "Live"
                   : "Sample"}{" "}
                 · {linesUpdated}
                 {(() => {
-                  const sharpLeft = lines.data?.quota?.sharp_api?.remaining;
-                  const oddsLeft = lines.data?.quota?.the_odds_api?.remaining;
-                  const left =
-                    sharpLeft != null && Number.isFinite(sharpLeft) ? sharpLeft : oddsLeft;
-                  const label =
-                    sharpLeft != null && Number.isFinite(sharpLeft) ? "Sharp" : "credits";
-                  return left != null
-                    ? ` · ${Math.round(left).toLocaleString()} ${label} left`
-                    : "";
+                  const provider = lines.data?.provider;
+                  const quotas = provider === "mixed" ? ["sharp_api", "the_odds_api"] as const
+                    : provider === "sharp_api" || provider === "the_odds_api" ? [provider] : [];
+                  return quotas.flatMap(key => {
+                    const left = key === "sharp_api" ? lines.data?.quota?.sharp_api?.remaining : lines.data?.quota?.the_odds_api?.remaining;
+                    if (left == null || !Number.isFinite(left) || left < 0) return [];
+                    return [` · ${Math.round(left).toLocaleString()} ${key === "sharp_api" ? "Sharp requests" : "Odds credits"} left`];
+                  }).join("");
                 })()}
               </span>
             )}
@@ -321,7 +322,9 @@ export function TabBetting() {
                   ? " · SharpAPI"
                   : sharp.data?.provider === "the_odds_api"
                     ? " · Odds API"
-                    : ""}
+                    : sharp.data?.provider === "mixed"
+                      ? " · SharpAPI + Odds API"
+                      : ""}
               </span>
             ) : sharp.data?.error ? (
               <span className="card-meta" style={{ fontSize: "0.75rem", opacity: 0.7 }}>

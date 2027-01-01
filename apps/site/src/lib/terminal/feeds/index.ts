@@ -430,7 +430,7 @@ export type FeedMeta = {
   updatedAt: string;
   error?: string;
   /** Which odds / prediction vendor produced the board when source is live. */
-  provider?: "sharp_api" | "the_odds_api" | "polymarket_gamma";
+  provider?: "sharp_api" | "the_odds_api" | "mixed" | "polymarket_gamma";
   /** Honest label when public/sharp panel is odds-derived, not ticket splits. */
   derivedNote?: string;
   /** Server slate cache TTL applied to this response (ms). */
@@ -1719,13 +1719,23 @@ export async function fetchLineMovesWithMeta(
       )
     );
     const liveOdds = sportBoard.source === "live" ? filterBoardBySport(sportBoard.items, requestedSport) : [];
-    const merged = diversifyLineMoves(mergeLineMoves(filtered, liveOdds));
+    // A successful fallback must never promote sample primary rows to live.
+    const primaryRows = board.source === "live" ? filtered : [];
+    const primarySet = new Set(primaryRows);
+    const merged = diversifyLineMoves(mergeLineMoves(primaryRows, liveOdds));
     if (merged.length) {
-      const source = board.source === "live" || liveOdds.length ? "live" : "demo";
+      const hasPrimary = merged.some(row => primarySet.has(row));
+      const hasFallback = merged.some(row => !primarySet.has(row));
+      const provider = hasPrimary && hasFallback && board.provider !== sportBoard.provider
+        ? "mixed" as const : hasFallback ? sportBoard.provider : board.provider;
+      // Preserve the oldest contributing retrieval time on genuinely mixed boards.
+      const updatedAt = !hasPrimary || (hasFallback && Date.parse(sportBoard.updatedAt) < Date.parse(board.updatedAt))
+        ? sportBoard.updatedAt : board.updatedAt;
       return withCacheMeta({
         ...board,
-        source,
-        provider: source === "live" ? board.provider ?? sportBoard.provider : undefined,
+        source: "live",
+        provider,
+        updatedAt,
         items: merged,
         error: sportBoard.error ?? board.error,
         sharpDerived: board.sharpDerived?.filter((s) =>
@@ -1798,7 +1808,7 @@ export async function fetchSharpActionWithMeta(
     items,
     source: "live",
     updatedAt: board.updatedAt ?? now(),
-    provider: board.provider,
+    provider: fromSharpRows.length ? "sharp_api" : board.provider,
     derivedNote: SHARP_MONEY_DERIVED_NOTE,
   };
 }
