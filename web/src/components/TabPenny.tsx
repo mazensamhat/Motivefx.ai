@@ -9,7 +9,6 @@ import { AiAdvisor } from "./AiAdvisor";
 import { DeepScanModal } from "./DeepScanModal";
 import { ModuleIntelStrip } from "./ModuleIntelStrip";
 import { PortfolioOverview } from "./PortfolioOverview";
-import { calcWinRate } from "../utils/winRate";
 import { PortfolioPanel } from "./PortfolioPanel";
 import { PennyActivityPanel } from "./PennyActivityPanel";
 import { NewsPanel } from "./NewsPanel";
@@ -80,8 +79,6 @@ export function TabPenny() {
   }, [enabled, holdingsCount, result, loading, analyzeError, analyze]);
 
   const inventory = result?.portfolio_value;
-  const potential =
-    inventory != null ? Math.round(inventory * 0.16 * 100) / 100 : null;
 
   return (
     <>
@@ -94,22 +91,19 @@ export function TabPenny() {
             <ModuleSummaryCard
               label="Inventory Value"
               value={`$${inventory.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
-              subtitle="Demo garage · Monitor only"
+              subtitle="Tracked holdings · Monitor only"
             />
             <ModuleSummaryCard
-              label="Potential Profit"
-              value={potential != null ? `$${potential.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : "—"}
-              delta={16}
-              deltaLabel="Est. upside*"
-              subtitle="Informational scenario only"
+              label="Outcome history"
+              value="—"
+              subtitle="Verified settled outcomes are not available in this summary."
             />
           </div>
         ) : (
           <PortfolioOverview
             label="PINK SLIP HOLDINGS"
             value={result?.portfolio_value}
-            subtitle="Demo · SNDL, AMC, OPEN, BNGO · Monitor only"
-            winRate={calcWinRate(result?.recommendations)}
+            subtitle="Tracked pink-sheet holdings · Monitor only"
             module="pinkslips"
           />
         )}

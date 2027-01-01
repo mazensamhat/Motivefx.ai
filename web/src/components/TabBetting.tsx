@@ -14,7 +14,6 @@ import { DeepScanModal } from "./DeepScanModal";
 import { ModuleIntelStrip } from "./ModuleIntelStrip";
 import { PortfolioOverview } from "./PortfolioOverview";
 import { SimulationBanner } from "./SimulationBanner";
-import { calcWinRate } from "../utils/winRate";
 import { ModuleItemCard } from "./ModuleItemCard";
 import { useAssetDeepDive } from "../hooks/useAssetDeepDive";
 import { isNativeShell } from "../lib/nativeShell";
@@ -166,9 +165,9 @@ export function TabBetting() {
             ? "Research board · no sportsbook handoffs · Monitor only"
             : simMode
               ? "Simulation · virtual bankroll · Monitor only"
-              : "Demo slip · Monitor only"
+              : "Tracked sports research · Monitor only"
         }
-        winRate={calcWinRate(result?.recommendations)}
+        simulation={simMode}
         module="betting"
       />
       <div className="card glass-card" style={{ marginBottom: "1rem", padding: "0.75rem 1rem" }}>

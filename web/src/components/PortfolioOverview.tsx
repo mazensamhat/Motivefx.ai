@@ -1,33 +1,18 @@
 import type { BrandModuleId } from "../brand/moduleBrand";
-import { AiRadialGauge } from "./AiRadialGauge";
 import { PortfolioGrowthChart } from "./PortfolioGrowthChart";
-import { hashSeed } from "../utils/sparkline";
 
 interface Props {
   label: string;
   value: number | null | undefined;
   subtitle?: string;
-  winRate?: number;
   activeStakes?: number;
   module: BrandModuleId;
+  simulation?: boolean;
 }
 
-export function PortfolioOverview({
-  label,
-  value,
-  subtitle,
-  winRate = 72,
-  activeStakes,
-  module,
-}: Props) {
-  if (value == null) return null;
-
-  const stakes =
-    activeStakes ??
-    Math.round(value * 0.47 * 100) / 100;
-
-  const chartSeed = hashSeed(`${module}-${value}`);
-
+export function PortfolioOverview({ label, value, subtitle, activeStakes, module, simulation = false }: Props) {
+  if (value == null || !Number.isFinite(value)) return null;
+  const stakes = activeStakes != null && Number.isFinite(activeStakes) && activeStakes >= 0 ? activeStakes : null;
   return (
     <div className="hero-metric-panel">
       <div className="hero-metric-glow" aria-hidden />
@@ -41,18 +26,18 @@ export function PortfolioOverview({
         </div>
         <div className="hero-metric-stats">
           <div className="hero-stat-block">
-            <span className="hero-stat-label">Active Stakes</span>
-            <span className="hero-stat-value">
-              ${stakes.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <span className="hero-stat-label">Recorded allocation</span>
+            <span className="hero-stat-value" title={stakes == null ? "Allocation is not supplied by this summary." : undefined}>
+              {stakes == null ? "—" : `$${stakes.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             </span>
           </div>
-          <div className="hero-stat-block hero-stat-gauge">
-            <span className="hero-stat-label">Signal alignment*</span>
-            <AiRadialGauge variant="winrate" value={winRate} />
+          <div className="hero-stat-block">
+            <span className="hero-stat-label">Historical outcome rate</span>
+            <span className="hero-stat-value" title="Requires verified settled outcomes. Recommendation confidence is not a win rate.">—</span>
           </div>
         </div>
       </div>
-      <PortfolioGrowthChart portfolioValue={value} module={module} seed={chartSeed} />
+      <PortfolioGrowthChart portfolioValue={value} module={module} illustrative={simulation} />
     </div>
   );
 }
