@@ -5,7 +5,7 @@ export interface RelatedWatchItem {
   symbol: string;
   desk: string;
   stanceLabel: string;
-  attention: number;
+  attention: number | null;
   blurb: string;
   deepDiveModule: "trades" | "pinkslips" | "crypto" | "betting" | "predictions";
   deepDiveRow: Record<string, unknown>;
@@ -501,7 +501,8 @@ export function themeSignalDetail(input: {
   };
 }
 
-export function confidenceDetail(symbol: string, confidence: number, title: string): SignalDetailPayload {
+export function confidenceDetail(symbol: string, confidence: number | null, title: string): SignalDetailPayload {
+  if (confidence == null) return {title:"Score unavailable",category:"Signal lens",symbol,definition:"Available activity observations do not establish a directional score. No neutral or symbol-based score is substituted.",contextLines:[title,"Historical validation is incomplete."]};
   return {
     title: "Desk attention",
     category: "Signal lens",

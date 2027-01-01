@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { HomeOpportunity, ProbabilityView } from "../types";
 
-export type RadarBand = "strong" | "moderate" | "weakening" | "high_risk";
+export type RadarBand = "strong" | "moderate" | "weakening" | "high_risk" | "unavailable";
 export type RadarStatusTone = "growing" | "stable" | "weakening" | "risk";
 export type RadarCategory =
   | "technology"
@@ -31,7 +31,7 @@ export type RadarCardModel = {
   id: string;
   title: string;
   historyMarket?:string; historySymbol?:string;
-  signalScore: number;
+  signalScore: number | null;
   confidence: number | null;
   horizon: string;
   description: string;
@@ -121,14 +121,14 @@ export function mapThemesToRadarCards(views: ProbabilityView[]): RadarCardModel[
         statusTone: tone,
         delta,
         category: inferCategory(v.theme, v.module),
-        band: bandFrom(score, tone),
+        band: score == null ? "unavailable" : bandFrom(score, tone),
       };
     });
 }
 
 export function mapOpportunitiesToRadarCards(opps: HomeOpportunity[]): RadarCardModel[] {
   return opps.slice(0, 8).map((o) => {
-    const score = o.probability ?? o.confidence;
+    const score = reportedConfidence(o.probability ?? o.confidence);
     const delta = reportedDelta(o.deltaVsPrior);
     const { status, tone } = statusFrom(delta, o.riskLevel);
     const title = o.symbol.length <= 24 ? `${o.symbol} · ${o.title}` : o.title;
@@ -142,16 +142,17 @@ export function mapOpportunitiesToRadarCards(opps: HomeOpportunity[]): RadarCard
       drivers: (o.reasons ?? o.signals ?? []).slice(0, 3),
       beneficiaries: (o.beneficiaries ?? o.signals ?? []).slice(0, 3),
       affectedAssets: [o.symbol, ...(o.genomeThemes ?? [])].slice(0, 3),
-      status,
+      status: score == null ? "SCORE UNAVAILABLE" : status,
       statusTone: tone,
       delta,
       category: inferCategory(o.title, o.module),
-      band: bandFrom(score, tone),
+      band: score == null ? "unavailable" : bandFrom(score, tone),
     };
   });
 }
 
-function SignalGauge({ score, band }: { score: number; band: RadarBand }) {
+function SignalGauge({ score, band }: { score: number | null; band: RadarBand }) {
+  if (score == null) return <div className="or-gauge" aria-label="Signal score unavailable"><strong>—</strong><span className="or-gauge-caption">Unavailable</span></div>;
   const pct = Math.max(0, Math.min(100, Math.round(score)));
   const r = 42;
   return (
@@ -202,8 +203,9 @@ export function OpportunityRadarBoard({
 
   const stats = useMemo(() => {
     const total = cards.length;
-    const strong = cards.filter((c) => c.signalScore >= 80).length;
-    const avg = total ? Math.round(cards.reduce((s, c) => s + c.signalScore, 0) / total) : 0;
+    const scores = cards.map(c => c.signalScore).filter((v): v is number => v != null);
+    const strong = scores.filter(score => score >= 80).length;
+    const avg = scores.length ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length) : null;
     const reported = cards.map((c) => c.confidence).filter((value): value is number => value != null);
     const highest = reported.length ? Math.max(...reported) : null;
     const horizons = cards.map((c) => c.horizon);
@@ -329,7 +331,7 @@ export function OpportunityRadarBoard({
         </div>
         <div className="or-stat">
           <span>Avg Signal Score</span>
-          <strong>{stats.avg}</strong>
+          <strong>{stats.avg ?? "—"}</strong>
         </div>
         <div className="or-stat">
           <span>Highest reported confidence</span>
@@ -460,7 +462,7 @@ export function OpportunityRadarBoard({
                   <strong>{card.title}</strong>
                   <p>{card.description}</p>
                 </div>
-                <span className="or-list-score">{card.signalScore}</span>
+                <span className="or-list-score">{card.signalScore ?? "—"}</span>
                 <span className={`or-status tone-${card.statusTone}`}>{card.status}</span>
               </button><ScoreHistoryLink market={card.historyMarket} symbol={card.historySymbol} />
             </li>

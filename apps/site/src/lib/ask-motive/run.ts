@@ -184,8 +184,8 @@ export async function runAskMotiveFallback(
           ? r.recommendations
               .slice(0, 2)
               .map(
-                (x: { symbol: string; action: string; confidence: number }) =>
-                  `${x.symbol} (${String(x.action).replace(/_/g, " ")}, ${x.confidence}%)`
+                (x: { symbol: string; action: string; confidence: number | null }) =>
+                  `${x.symbol} (${String(x.action).replace(/_/g, " ")}, ${x.confidence == null ? "score unavailable" : `${x.confidence}/100`})`
               )
               .join("; ")
           : "";
@@ -228,8 +228,8 @@ export async function runAskMotiveFallback(
         ? data.recommendations
         : []
       ).map(
-        (r: { symbol: string; action: string; confidence: number; headline: string }) =>
-          `• **${r.symbol}** — ${r.action.replace(/_/g, " ")} (${r.confidence}%) · ${r.headline}`
+        (r: { symbol: string; action: string; confidence: number | null; headline: string }) =>
+          `• **${r.symbol}** — ${r.action.replace(/_/g, " ")} (${r.confidence == null ? "score unavailable" : `${r.confidence}/100`}) · ${r.headline}`
       ) ?? [];
     return finish(
       `${data.summary}\n\n${recs.join("\n") || "No stance rows returned."}\n\nStances are informational Motive Signals — not trade orders.`,

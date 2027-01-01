@@ -14,7 +14,8 @@ export function opportunityTab(kind: OpportunityKind): TabId { return kind === "
 export function reportedScore(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100 ? Math.round(value) : null;
 }
-export function opportunityView(opp: HomeOpportunity): "POSITIVE" | "NEGATIVE" | "MIXED" {
+export function opportunityView(opp: HomeOpportunity): "POSITIVE" | "NEGATIVE" | "MIXED" | "UNASSESSED" {
+  if (opp.scoreStatus === "UNAVAILABLE" || opp.stance === "unassessed") return "UNASSESSED";
   const s = (opp.stance ?? "").toLowerCase();
   if (/sell|avoid|bear|negative|caution|defensive|wouldnt_buy|would_not_buy/.test(s)) return "NEGATIVE";
   if (/hold|neutral|mixed|watch/.test(s)) return "MIXED";

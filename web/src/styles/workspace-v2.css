@@ -107,3 +107,11 @@
   :root[data-color-theme] .mobile-bottom-nav { background:var(--bg-panel)!important; border-color:var(--border-soft); }
 }
 @media(prefers-reduced-motion:reduce) { .market-workspace * { scroll-behavior:auto!important; } }
+
+@media(max-width:600px) {
+  .advisor-card .terminal-row-main { flex-wrap:wrap; }
+  .advisor-card .terminal-row-hit { flex-basis:100%; width:100%; }
+  .advisor-card .terminal-row-actions { max-width:100%; padding:0 12px 12px; }
+  .advisor-card .advisor-row-actions { flex-wrap:wrap; }
+  .advisor-card .terminal-row-primary, .advisor-card .terminal-row-secondary { overflow-wrap:anywhere; }
+}

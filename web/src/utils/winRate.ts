@@ -1,8 +1,8 @@
 import type { Recommendation } from "../types";
 
-/** Average recommendation confidence — displayed as calculated win-rate in hero gauge */
+/** Legacy average score helper. This is not outcome accuracy or a win rate. */
 export function calcWinRate(recommendations?: Recommendation[]): number | undefined {
   if (!recommendations?.length) return undefined;
-  const sum = recommendations.reduce((acc, r) => acc + r.confidence, 0);
-  return Math.round(sum / recommendations.length);
+  const reported = recommendations.flatMap(r => typeof r.confidence === "number" && Number.isFinite(r.confidence) ? [r.confidence] : []);
+  return reported.length ? Math.round(reported.reduce((a,b)=>a+b,0) / reported.length) : undefined;
 }

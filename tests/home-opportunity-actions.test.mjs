@@ -55,6 +55,7 @@ test('generic item title does not create an unsupported positive recommendation'
 test('explicit cautious stance wins over a contradictory up direction',()=>assert.equal(opportunityView(opp('stocks','NVDA',{stance:'would_avoid',direction:'up'})),'NEGATIVE'));
 test('explicit hold remains mixed',()=>assert.equal(opportunityView(opp('stocks','NVDA',{stance:'would_hold'})),'MIXED'));
 test('invalid scores are unavailable, not zero or NaN labels',()=>{for(const score of [null,undefined,NaN,Infinity,-1,101,'80'])assert.equal(reportedScore(score),null);assert.equal(reportedScore(0),0);});
+test('unassessed activity remains explicit even with a legacy up direction',()=>assert.equal(opportunityView(opp('crypto','BTC',{confidence:null,scoreStatus:'UNAVAILABLE',stance:'unassessed',direction:'up'})),'UNASSESSED'));
 test('related themes match only actual briefing identities without generated substitutes',()=>{
  const rows=[opp('stocks','NVDA'),opp('stocks','NVDA2'),opp('crypto','BTC')];
  assert.deepEqual(relatedOpportunities({relatedSymbols:['nvda']},rows),[rows[0]]);

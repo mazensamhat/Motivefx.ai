@@ -145,7 +145,7 @@ export function SignalDetailModal({
                       <em>{w.desk}</em>
                     </span>
                     <span className="signal-detail-watch-stance">
-                      {w.stanceLabel} · {w.attention}% attention
+                      {w.stanceLabel} · {w.attention == null ? "Attention unavailable" : `${w.attention}/100 attention`}
                     </span>
                     <span className="signal-detail-watch-blurb">{w.blurb}</span>
                     <span className="signal-detail-watch-cta">Open scorecard →</span>

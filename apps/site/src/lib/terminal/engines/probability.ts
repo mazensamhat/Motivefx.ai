@@ -162,6 +162,10 @@ export function buildProbabilityViews(
   }
 
   for (const o of opportunities.slice(0, 6)) {
+    // The crypto feed currently supplies unsigned volume/transfer context.
+    // A fixed desk strength plus module priors must not become a bullish score.
+    if (o.module === "crypto" && !allowsDemoFeeds()) continue;
+    if (typeof o.confidence !== "number" || !Number.isFinite(o.confidence) || o.confidence < 0 || o.confidence > 100) continue;
     const conf = Number(o.confidence ?? 60);
     const factors: ProbabilityFactor[] = [
       { key: "desk", label: "Desk signal strength", score: conf, weight: 0.45 },
@@ -208,7 +212,7 @@ export function buildProbabilityViews(
     views.push({
       id,
       theme: `${o.symbol}: ${o.title ?? "signal"}`,
-      direction: directionFromScore(conf),
+      direction: directionFromScore(probability),
       probability,
       motiveSignal: probability,
       confidence: o.evidenceConfidence ?? conf,

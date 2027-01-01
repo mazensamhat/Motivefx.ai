@@ -154,7 +154,7 @@ export interface Recommendation {
   symbol?: string;
   matchup?: string;
   action: string;
-  confidence: number;
+  confidence: number | null;
   headline: string;
   reasoning: string;
   signals: string[];
@@ -164,6 +164,8 @@ export interface Recommendation {
 }
 
 export interface HomeOpportunity {
+  scoreStatus?: "UNAVAILABLE";
+  scoreReason?: string;
   priorityReasons?: string[];
   dataQuality?: {provider:string;observedAt:string|null;freshness:"fresh"|"stale"|"unknown";kind:"observed"|"derived";independentSources:number;confidence:number};
   rankingScore?: number;
@@ -176,10 +178,10 @@ export interface HomeOpportunity {
   title: string;
   /** Stance key from desk model (e.g. would_hold, sell). */
   stance?: string;
-  confidence: number;
+  confidence: number | null;
   expectedMove: string;
   riskLevel: string;
-  stars: number;
+  stars: number | null;
   signals: string[];
   reasons: string[];
   /** Phase 2 Probability Engine */

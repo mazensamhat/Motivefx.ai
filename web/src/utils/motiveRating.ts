@@ -20,7 +20,7 @@ export type MotiveStance =
   | "sell";
 
 export interface MotiveRating {
-  score: number;
+  score: number | null;
   label: string;
   shortLabel: string;
   variant: MotiveRatingVariant;
@@ -38,6 +38,7 @@ const STANCE_LABELS: Record<string, string> = {
   wouldnt_buy: "Cautious on new entries",
   would_avoid: "Elevated caution",
   sell: "Defensive lean",
+  unassessed: "Unassessed",
   // legacy engine keys
   buy: "Supportive context",
   lean: "Near-term attention",
@@ -122,9 +123,10 @@ function variantForTier(tier: MotiveRating["tier"]): MotiveRatingVariant {
 
 export function resolveMotiveRating(
   action: string,
-  confidence: number,
+  confidence: number | null,
   context: MotiveRatingContext = "markets"
 ): MotiveRating {
+  if (typeof confidence !== "number" || !Number.isFinite(confidence) || confidence < 0 || confidence > 100) return {score:null,label:"Unassessed",shortLabel:"Unassessed",variant:"neutral",tier:"neutral"};
   const score = Math.min(100, Math.max(0, Math.round(confidence)));
   const dir = direction(action);
   const tier = resolveTier(dir, score);
@@ -147,8 +149,8 @@ export function resolveMotiveRating(
   };
 }
 
-export function formatMotiveSignalScore(score: number): string {
-  return `${score} / 100 attention`;
+export function formatMotiveSignalScore(score: number | null): string {
+  return score == null ? "Unavailable" : `${score} / 100 attention`;
 }
 
 /** Prefer explicit reasons from the advisor engine; otherwise expand signals/reasoning into readable lines. */

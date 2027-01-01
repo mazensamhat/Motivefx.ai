@@ -31,7 +31,7 @@ export function ResearchWorkspace({briefing:b,onReview,onNavigate,onPrefsChanged
   const missions=local?.owner===owner?local.missions:b.researchMissions??[];
   const evidence=useMemo(()=>b.opportunities.map(evidenceFromOpportunity).filter((item):item is ResearchEvidence=>!!item),[b.opportunities]);
   const relevantIds=new Set([...(b.personalized?.radarHits??[]).map(item=>item.id),...missions.filter(m=>m.status==="active").flatMap(m=>matchingMissionEvidence(m,evidence).map(e=>e.id))]);
-  const ranked=[...b.opportunities].sort((a,z)=>(z.priorityReasons?.length??Number(relevantIds.has(z.id)))-(a.priorityReasons?.length??Number(relevantIds.has(a.id)))||(z.rankingScore??z.confidence)-(a.rankingScore??a.confidence));
+  const ranked=[...b.opportunities].sort((a,z)=>(z.priorityReasons?.length??Number(relevantIds.has(z.id)))-(a.priorityReasons?.length??Number(relevantIds.has(a.id)))||(z.rankingScore??z.confidence??0)-(a.rankingScore??a.confidence??0));
   const deskEntries=useMemo(()=>collectEvidenceDesk(evidence,isAuthenticated?missions:[]),[evidence,missions,isAuthenticated]);
   const visible=filterDeskEvidence(deskEntries,query,filter);
   const focusedEntry=visible.find(item=>item.key===selected)??visible[0]??null;

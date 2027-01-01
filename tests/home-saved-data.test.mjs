@@ -69,6 +69,11 @@ test('volume proxy drivers do not imply on-chain transfers or wallet clusters',a
  assert.equal(brief.opportunities[0].dataQuality.kind,'derived');
  assert.equal(brief.opportunities[0].signals.join(', '),'Trading volume, Market activity, Volume proxy');
  assert.doesNotMatch(brief.opportunities[0].signals.join(' '),/whale|wallet|on-chain/i);
+ assert.equal(brief.opportunities[0].confidence,null);
+ assert.equal(brief.opportunities[0].scoreStatus,'UNAVAILABLE');
+ assert.equal(brief.opportunities[0].stance,'unassessed');
+ assert.equal(brief.opportunities[0].riskLevel,'unknown');
+ assert.equal(brief.opportunities[0].stars,null);
 });
 
 test('Today retains actual source context without presenting heuristic weights as percentages',async()=>{

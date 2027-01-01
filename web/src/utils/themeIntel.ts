@@ -265,10 +265,10 @@ function opportunityWatch(
       : rawStance;
   const themeTie = theme
     ? `Related to "${theme}" through live ${deskName(o.module)} desk signals.`
-    : `${o.confidence}% desk attention.`;
+    : o.confidence == null ? "Desk attention unavailable." : `${o.confidence}/100 desk attention.`;
   const blurb = cautiousTheme
     ? `Cautious attention: ${themeTie} Treat as awareness, not an order.`
-    : `Supportive attention: ${themeTie}`;
+    : o.confidence == null ? `Unassessed: ${themeTie}` : `Supportive attention: ${themeTie}`;
 
   return {
     symbol: o.symbol,
@@ -325,8 +325,8 @@ export function pickRelatedWatches(
     if (themeWords.some((w) => o.title.toLowerCase().includes(w) || o.symbol.toLowerCase().includes(w))) {
       score += 2;
     }
-    score += o.confidence / 100;
-    const relevanceScore = score - o.confidence / 100;
+    score += (o.confidence ?? 0) / 100;
+    const relevanceScore = score - (o.confidence ?? 0) / 100;
     return { o, score, relevanceScore };
   });
 
@@ -492,7 +492,7 @@ export function buildRadarCardDetail(
     theme: card.title,
     status: card.status,
     band: card.band,
-    probability: card.signalScore,
+    probability: card.signalScore ?? undefined,
     confidence: card.confidence ?? undefined,
     timing: card.horizon,
     beneficiaries: card.beneficiaries,

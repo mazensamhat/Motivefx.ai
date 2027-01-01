@@ -15,7 +15,7 @@ import {
 interface Props {
   title: string;
   symbol?: string;
-  confidence?: number;
+  confidence?: number | null;
   reasons: string[];
   signals?: string[];
   action?: string;
@@ -44,7 +44,7 @@ export function AiExplainModal({
   const shareText = formatSignalShareText({
     title,
     symbol,
-    confidence,
+    confidence: confidence ?? undefined,
     definition:
       "Recorded source observations and their available context. Interpretation is separate from verified facts.",
     reasons: displayReasons,
@@ -99,7 +99,7 @@ export function AiExplainModal({
                   key={s}
                   label={s}
                   className="signal-tag"
-                  detail={{ symbol, confidence }}
+                  detail={{ symbol, confidence: confidence ?? undefined }}
                 />
               ))}
             </div>
