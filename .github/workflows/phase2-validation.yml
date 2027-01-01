@@ -64,7 +64,7 @@ jobs:
       - name: Serverless write lifecycle regressions
         run: node --test scripts/serverless-write-lifecycle.test.cjs
       - name: Shared-feed data quality and client telemetry regressions
-        run: node --test tests/no-added-cost-intelligence.test.mjs tests/provider-latency-budget.test.mjs tests/client-error-telemetry.test.mjs tests/odds-access.test.mjs
+        run: node --test tests/no-added-cost-intelligence.test.mjs tests/provider-latency-budget.test.mjs tests/client-error-telemetry.test.mjs tests/odds-access.test.mjs tests/odds-fallback-provenance.test.mjs
       - name: Historical replay access, provenance and bounded read-only lookup
         run: node --test tests/historical-replay.test.mjs tests/replay-comparisons.test.mjs tests/replay-navigation.test.mjs tests/replay-chart.test.mjs tests/score-history-links.test.mjs tests/replay-evidence-provenance.test.mjs tests/track-record-confidence.test.mjs
       - name: Live-feed and crypto proxy copy regressions
