@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {loadSiteModule} from './load-site-module.mjs';
 const stamp='2027-01-01T20:00:00.000Z';
-const row=(name,sportKey='americanfootball_nfl')=>({matchup:`${name} Away @ ${name} Home`,sportKey,sport:sportKey==='americanfootball_nfl'?'NFL':'NHL',timestamp:stamp,line:{[`${name} Home`]:-110,[`${name} Away`]:100}});
-const game=name=>({home_team:`${name} Home`,away_team:`${name} Away`,sport_key:'americanfootball_nfl',sport_title:'NFL',bookmakers:[{title:'QA Book',markets:[{key:'h2h',outcomes:[{name:`${name} Home`,price:-110},{name:`${name} Away`,price:100}]}]}]});
-async function fixture(board,games=[],status=200){
+const row=(name,sportKey='americanfootball_nfl')=>({matchup:`${name} Away @ ${name} Home`,sportKey,sport:({americanfootball_nfl:'NFL',americanfootball_ncaaf:'NCAAF',basketball_nba:'NBA',basketball_wnba:'WNBA',basketball_ncaab:'NCAAB',icehockey_nhl:'NHL'}[sportKey]??'Other'),timestamp:stamp,line:{[`${name} Home`]:-110,[`${name} Away`]:100}});
+const game=(name,sportKey='americanfootball_nfl')=>({home_team:`${name} Home`,away_team:`${name} Away`,sport_key:sportKey,sport_title:sportKey==='americanfootball_nfl'?'NFL':'NBA',bookmakers:[{title:'QA Book',markets:[{key:'h2h',outcomes:[{name:`${name} Home`,price:-110},{name:`${name} Away`,price:100}]}]}]});
+async function fixture(board,games=[],status=200,mode='PRODUCTION'){
  const requests=[],events=[];
  const feeds=await loadSiteModule('../apps/site/src/lib/terminal/feeds/index.ts',{
   './provider-json':{fetchProviderJson:()=>assert.fail('crypto provider must not run')},
-  '../market-truth':{getDataMode:()=> 'PRODUCTION',allowsDemoFeeds:()=>false},
+  '../market-truth':{getDataMode:()=>mode,allowsDemoFeeds:value=>value!=='PRODUCTION'},
   '../provider-switches':{isProviderEnabled:()=>true},'../data-quality':{isOpenPrediction:()=>true},
   '../../ops/telemetry-envelope':{recordTelemetryDurable:async e=>events.push(e)},
   '../../../../../../packages/shared/src/insider-activity':{insiderActivity:()=>null},
@@ -57,4 +57,32 @@ test('an older cached fallback keeps a genuinely mixed board from claiming newer
  const f=await fixture({items:[row('Primary')]});
  f.feeds.seedFixture('sport:americanfootball_nfl',{source:'live',provider:'the_odds_api',updatedAt:'2027-01-01T18:00:00.000Z',items:[row('Fallback')]});
  const result=await f.feeds.fetchLineMovesWithMeta('americanfootball_nfl');assert.equal(result.provider,'mixed');assert.equal(result.updatedAt,'2027-01-01T18:00:00.000Z');assert.equal(f.requests.length,0);
+});
+
+for(const [requested,other] of [['americanfootball_nfl','americanfootball_ncaaf'],['basketball_nba','basketball_wnba'],['basketball_nba','basketball_ncaab']])test(`explicit ${requested} never treats ${other} rows as league matches`,async()=>{
+ const f=await fixture({items:Array.from({length:4},(_,i)=>row(`Other-${i}`,other))},[game('Requested',requested)]);
+ const result=await f.feeds.fetchLineMovesWithMeta(requested);
+ assert.equal(result.provider,'the_odds_api');assert.deepEqual(Array.from(result.items,x=>x.sportKey),[requested]);
+ assert.deepEqual(f.requests,[`/v4/sports/${requested}/odds`]);
+});
+test('unavailable exact league is explicitly disclosed before a mixed-board fallback',async()=>{
+ const f=await fixture({items:Array.from({length:4},(_,i)=>row(`College-${i}`,'americanfootball_ncaaf'))},[]);
+ const result=await f.feeds.fetchLineMovesWithMeta('americanfootball_nfl');
+ assert.match(result.error,/No live americanfootball_nfl lines right now.*showing mixed board/);
+ assert.equal(f.requests.length,1);assert.equal(result.provider,'sharp_api');
+});
+test('an exact populated league remains isolated with no new fallback requests',async()=>{
+ const items=[...Array.from({length:4},(_,i)=>row(`NFL-${i}`)),row('College','americanfootball_ncaaf')];
+ const f=await fixture({items});const result=await f.feeds.fetchLineMovesWithMeta('americanfootball_nfl');
+ assert.equal(result.items.length,4);assert.ok(result.items.every(x=>x.sportKey==='americanfootball_nfl'));assert.equal(f.requests.length,0);
+});
+
+test('production total unavailability returns no sample rows or sample promise',async()=>{
+ const f=await fixture({source:'demo',provider:undefined,items:[]},[]);
+ const result=await f.feeds.fetchLineMovesWithMeta('americanfootball_nfl');
+ assert.equal(result.items.length,0);assert.doesNotMatch(result.error,/showing sample lines/i);assert.match(result.error,/unavailable/);
+});
+test('explicit review mode retains clearly tagged samples when no live board exists',async()=>{
+ const f=await fixture({source:'demo',provider:undefined,items:[]},[],200,'APP_REVIEW');
+ const result=await f.feeds.fetchLineMovesWithMeta('americanfootball_nfl');assert.equal(result.source,'demo');assert.ok(result.items.length>0);assert.match(result.error,/showing sample lines/);
 });
