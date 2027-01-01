@@ -34,7 +34,7 @@ export function TabCrypto() {
   const [portfolioActionError, setPortfolioActionError] = useState<string | null>(null);
   const { hasModule, hasFeature, loading: modulesLoading } = useModules();
   const enabled = !modulesLoading && hasModule("crypto");
-  const whales = useApi<{ items: WhaleAlert[] }>("/crypto/whale-alerts");
+  const whales = useApi<{ items: WhaleAlert[];meta?:{status?:string;sourceType?:string;updatedAt?:string} }>("/crypto/whale-alerts");
   const { result, loading, analyzeError, deepScan, analyze, applyResult, dismissScan } = useAutoAnalyze("crypto", enabled);
   const [holdingsCount, setHoldingsCount] = useState(0);
 
@@ -133,14 +133,15 @@ export function TabCrypto() {
       <div className="card" style={{ marginBottom: "1rem" }}>
         <div className="card-header">
           <h2 className="card-title">
-            <Bitcoin size={18} /> Whale Alerts
+            <Bitcoin size={18} /> Crypto market activity
           </h2>
         </div>
         <div className="card-body flush">
+          {!whales.loading&&whales.error&&(whales.data?.items.length??0)>0&&<p className="empty" role="status">Last loaded market activity. Refresh failed; these observations may be stale.</p>}
           {whales.loading ? (
-            <div className="loading">Loading whale alerts…</div>
+            <div className="loading">Loading market activity…</div>
           ) : (whales.data?.items.length ?? 0) === 0 ? (
-            <div className="empty">No whale alerts.</div>
+            <div className="empty" role="status">{whales.error||whales.data?.meta?.status==="WHALE_FEED_UNAVAILABLE"?"Market activity data is unavailable. Missing coverage does not mean no activity.":"No market activity observations were returned."}</div>
           ) : (
             <VirtualizedScoopList
               items={whales.data?.items ?? []}
