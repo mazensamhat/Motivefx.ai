@@ -120,49 +120,56 @@ function requestOperation(input: string): string {
   return "other";
 }
 
-async function fetchWithAuth(input: string, init: RequestInit, retry = true): Promise<Response> {
-  const ctrl = new AbortController();
-  let phase = "initial";
-  const context = () => ({ operation: requestOperation(input), method: init.method ?? "GET", phase });
-  // Cold Vercel + DB can exceed 12s on first hit after reload — give it room.
-  const timer = setTimeout(() => ctrl.abort(), 25_000);
-  try {
-    const res = await fetch(input, { ...init, signal: ctrl.signal });
-    if (res.status === 401 && retry && getRefreshToken()) {
-      const originalRefresh = getRefreshToken();
-      const originalAccess = getAccessToken();
-      phase = "refresh";
-      const ok = await refreshAccessToken(ctrl.signal);
-      if (ok) {
-        phase = "retry";
-        const headers = { ...(init.headers as Record<string, string>), ...buildHeaders() };
-        // Await the retry inside this catch/deadline, including on older WebViews.
-        return await fetch(input, { ...init, headers, signal: ctrl.signal });
-      }
-      if (getRefreshToken() === originalRefresh && getAccessToken() === originalAccess) clearSession();
+class ApiResponseError extends Error {
+  readonly status:number;
+  constructor(message:string,status:number){super(message);this.status=status;}
+}
+function requestTimeout(){const error=new Error("Request timed out");error.name="AbortError";return error;}
+/** Also settle if an older fetch/body implementation ignores transport abort. */
+function awaitRequest<T>(work:Promise<T>,signal:AbortSignal):Promise<T>{
+  return new Promise((resolve,reject)=>{
+    const abort=()=>{signal.removeEventListener("abort",abort);reject(requestTimeout());};
+    work.then(value=>{signal.removeEventListener("abort",abort);resolve(value);},error=>{signal.removeEventListener("abort",abort);reject(error);});
+    if(signal.aborted)abort();else signal.addEventListener("abort",abort,{once:true});
+  });
+}
+async function fetchWithAuth<T>(input:string,init:RequestInit,consume:(response:Response)=>Promise<T>,retry=true):Promise<T>{
+  const ctrl=new AbortController(),deadline=Date.now()+25_000;
+  let phase="initial";
+  const context=()=>({operation:requestOperation(input),method:init.method??"GET",phase});
+  const timer=setTimeout(()=>ctrl.abort(),25_000);
+  try{
+    let res=await awaitRequest(fetch(input,{...init,signal:ctrl.signal}),ctrl.signal);
+    if(res.status===401&&retry&&getRefreshToken()){
+      const originalRefresh=getRefreshToken(),originalAccess=getAccessToken();
+      phase="refresh";
+      const ok=await awaitRequest(refreshAccessToken(ctrl.signal),ctrl.signal);
+      if(ok){
+        phase="retry";
+        const headers={...(init.headers as Record<string,string>),...buildHeaders()};
+        res=await awaitRequest(fetch(input,{...init,headers,signal:ctrl.signal}),ctrl.signal);
+      }else if(getRefreshToken()===originalRefresh&&getAccessToken()===originalAccess)clearSession();
     }
-    return res;
-  } catch (e) {
-    if (e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError")) {
-      reportClientError({
-        surface: "terminal.network",
-        errorName: "NETWORK_TIMEOUT",
-        requestContext: context(),
-        message: "Terminal request timed out",
-      });
-      throw new Error("Still loading — try again in a moment.");
+    phase="body";
+    const value=await awaitRequest(consume(res),ctrl.signal);
+    if(Date.now()>=deadline){ctrl.abort();throw requestTimeout();}
+    return value;
+  }catch(e){
+    if(Date.now()>=deadline)ctrl.abort();
+    if(ctrl.signal.aborted||(e instanceof Error&&(e.name==="AbortError"||e.name==="TimeoutError"))){
+      reportClientError({surface:"terminal.network",errorName:"NETWORK_TIMEOUT",requestContext:context(),message:"Terminal request timed out"});
+      throw new Error("Still loading \u2014 try again in a moment.");
     }
-    reportClientError({
-      surface: "terminal.network",
-      errorName: e instanceof Error ? e.name : "FetchError",
-      message: phase === "refresh" ? "Terminal session refresh did not complete" : "Terminal request failed before a response was received",
-      requestContext: context(),
-      stack: e instanceof Error ? e.stack : undefined,
-    });
+    if(e instanceof ApiResponseError){
+      if(e.status>=500)reportClientError({surface:"terminal.api",errorName:`HTTP_${e.status}`,requestContext:context(),message:`API request returned HTTP ${e.status}`});
+      throw e;
+    }
+    reportClientError({surface:"terminal.network",errorName:phase==="body"?"INVALID_RESPONSE":e instanceof Error?e.name:"FetchError",
+      message:phase==="body"?"Terminal response could not be read":phase==="refresh"?"Terminal session refresh did not complete":"Terminal request failed before a response was received",
+      requestContext:context(),stack:phase==="body"?new Error("Unreadable terminal response").stack:e instanceof Error?e.stack:undefined});
+    if(phase==="body")throw new Error("The service returned an unreadable response. Please retry.");
     throw e;
-  } finally {
-    clearTimeout(timer);
-  }
+  }finally{clearTimeout(timer);}
 }
 
 async function parseApiError(res: Response): Promise<string> {
@@ -193,88 +200,25 @@ function usesSiteCookieAuth(_path: string): boolean {
   return import.meta.env.BASE_URL === "/terminal/";
 }
 
-export async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  const url = siteEmbedApiPath(path);
-  const res = await fetchWithAuth(url, {
-    method: "POST",
-    headers: usesSiteCookieAuth(path) ? { "Content-Type": "application/json" } : buildHeaders(),
-    body: JSON.stringify(body),
-    credentials: "same-origin",
+async function requestJson<T>(input:string,init:RequestInit):Promise<T>{
+  return fetchWithAuth(input,init,async response=>{
+    if(!response.ok)throw new ApiResponseError(await parseApiError(response),response.status);
+    return response.json() as Promise<T>;
   });
-  if (!res.ok) {
-    if (res.status >= 500) {
-      reportClientError({
-        surface: "terminal.api",
-        errorName: `HTTP_${res.status}`,
-        message: `API request returned HTTP ${res.status}`,
-      });
-    }
-    throw new Error(await parseApiError(res));
-  }
-  return res.json() as Promise<T>;
 }
-
-export async function apiPut<T>(path: string, body: unknown): Promise<T> {
-  const url = siteEmbedApiPath(path);
-  const res = await fetchWithAuth(url, {
-    method: "PUT",
-    headers: usesSiteCookieAuth(path) ? { "Content-Type": "application/json" } : buildHeaders(),
-    body: JSON.stringify(body),
-    credentials: "same-origin",
-  });
-  if (!res.ok) {
-    if (res.status >= 500) {
-      reportClientError({
-        surface: "terminal.api",
-        errorName: `HTTP_${res.status}`,
-        message: `API request returned HTTP ${res.status}`,
-      });
-    }
-    throw new Error(await parseApiError(res));
-  }
-  return res.json() as Promise<T>;
+export async function apiPost<T>(path:string,body:unknown):Promise<T>{
+  return requestJson<T>(siteEmbedApiPath(path),{method:"POST",headers:usesSiteCookieAuth(path)?{"Content-Type":"application/json"}:buildHeaders(),body:JSON.stringify(body),credentials:"same-origin"});
 }
-
-export async function apiGet<T>(path: string): Promise<T> {
-  const sep = path.includes("?") ? "&" : "?";
-  const withUser = path.includes("user_id=") ? path : `${path}${sep}user_id=${encodeURIComponent(getUserId())}`;
-  const url = siteEmbedApiPath(withUser);
-  const res = await fetchWithAuth(url, {
-    headers: usesSiteCookieAuth(path)
-      ? { "Content-Type": "application/json" }
-      : buildHeaders({ "Content-Type": "application/json" }),
-    credentials: "same-origin",
-  });
-  if (!res.ok) {
-    if (res.status >= 500) {
-      reportClientError({
-        surface: "terminal.api",
-        errorName: `HTTP_${res.status}`,
-        message: `API request returned HTTP ${res.status}`,
-      });
-    }
-    throw new Error(await parseApiError(res));
-  }
-  return res.json() as Promise<T>;
+export async function apiPut<T>(path:string,body:unknown):Promise<T>{
+  return requestJson<T>(siteEmbedApiPath(path),{method:"PUT",headers:usesSiteCookieAuth(path)?{"Content-Type":"application/json"}:buildHeaders(),body:JSON.stringify(body),credentials:"same-origin"});
 }
-
-export async function apiDelete<T>(path: string): Promise<T> {
-  const res = await fetchWithAuth(siteEmbedApiPath(path), {
-    method: "DELETE",
-    headers: usesSiteCookieAuth(path) ? { "Content-Type": "application/json" } : buildHeaders(),
-    credentials: "same-origin",
-  });
-  if (!res.ok) {
-    if (res.status >= 500) {
-      reportClientError({
-        surface: "terminal.api",
-        errorName: `HTTP_${res.status}`,
-        message: `API request returned HTTP ${res.status}`,
-      });
-    }
-    throw new Error(await parseApiError(res));
-  }
-  return res.json();
+export async function apiGet<T>(path:string):Promise<T>{
+  const sep=path.includes("?")?"&":"?";
+  const withUser=path.includes("user_id=")?path:`${path}${sep}user_id=${encodeURIComponent(getUserId())}`;
+  return requestJson<T>(siteEmbedApiPath(withUser),{headers:usesSiteCookieAuth(path)?{"Content-Type":"application/json"}:buildHeaders({"Content-Type":"application/json"}),credentials:"same-origin"});
+}
+export async function apiDelete<T>(path:string):Promise<T>{
+  return requestJson<T>(siteEmbedApiPath(path),{method:"DELETE",headers:usesSiteCookieAuth(path)?{"Content-Type":"application/json"}:buildHeaders(),credentials:"same-origin"});
 }
 
 export async function authPublicPost<T>(path: string, body: unknown): Promise<T> {
@@ -290,25 +234,10 @@ export async function authPublicPost<T>(path: string, body: unknown): Promise<T>
   return res.json();
 }
 
-export async function authPost<T>(path: string, body: unknown = {}): Promise<T> {
-  const res = await fetchWithAuth(`/api/terminal-auth${path}`, {
-    method: "POST",
-    headers: buildHeaders(),
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail ?? `Request failed: ${res.status}`);
-  }
-  return res.json();
+export async function authPost<T>(path:string,body:unknown={}):Promise<T>{
+  return requestJson<T>(`/api/terminal-auth${path}`,{method:"POST",headers:buildHeaders(),body:JSON.stringify(body)});
 }
-
-export async function authGet<T>(path: string): Promise<T> {
-  const token = getAccessToken();
-  if (!token) throw new Error("Not authenticated");
-  const res = await fetchWithAuth(`/api/terminal-auth${path}`, {
-    headers: buildHeaders(),
-  });
-  if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-  return res.json();
+export async function authGet<T>(path:string):Promise<T>{
+  if(!getAccessToken())throw new Error("Not authenticated");
+  return requestJson<T>(`/api/terminal-auth${path}`,{headers:buildHeaders()});
 }
