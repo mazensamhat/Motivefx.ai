@@ -48,3 +48,7 @@ test('a slow telemetry store cannot extend consumer waiting or launch a fallback
 test('already aborted and invalid budgets cannot send a provider request',async()=>{
  const f=await setup(()=>assert.fail('must not fetch'));const controller=new AbortController();controller.abort();for(const budget of [0,-1,NaN,Infinity])assert.equal((await f.helper.fetchProviderJson('https://qa.test',{},budget)).status,'timeout');assert.equal((await f.helper.fetchProviderJson('https://qa.test',{},100,controller.signal)).status,'timeout');assert.equal(f.requests.length,0);assert.equal(f.c.timers.size,0);
 });
+
+test('a rejection after wall-clock expiry is also classified and cancelled as deadline timeout',async()=>{
+ for(const stage of ['request','body']){let f;f=await setup(async()=>{if(stage==='request'){f.c.jump(11);throw Error('delayed failure');}return {ok:true,json:async()=>{f.c.jump(11);throw Error('delayed parse failure');}};});const result=await f.helper.fetchProviderJson('https://qa.test',{},10);assert.equal(result.status,'timeout');assert.equal(result.stage,stage);assert.equal(f.requests[0].init.signal.aborted,true);assert.equal(f.c.timers.size,0);}
+});

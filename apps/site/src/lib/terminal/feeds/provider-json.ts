@@ -19,7 +19,10 @@ export async function fetchProviderJson(url:string,init:RequestInit & {next?:{re
    stage="body";const data:unknown=await response.json();
    if(expired||Date.now()>=deadline){expire();return {status:"timeout",errorCode:"TIMEOUT",stage};}
    return {status:"ok",data,stage};
-  }catch{return expired?{status:"timeout",errorCode:"TIMEOUT",stage}:{status:"error",errorCode:stage==="body"?"INVALID_RESPONSE":"NETWORK_ERROR",stage};}
+  }catch{
+   if(expired||Date.now()>=deadline){expire();return {status:"timeout",errorCode:"TIMEOUT",stage};}
+   return {status:"error",errorCode:stage==="body"?"INVALID_RESPONSE":"NETWORK_ERROR",stage};
+  }
  })();
  try{return await Promise.race([work,timeout]);}
  finally{if(timer!==undefined)clearTimeout(timer);parent?.removeEventListener("abort",expire);}
