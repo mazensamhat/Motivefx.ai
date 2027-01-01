@@ -9,7 +9,6 @@ import { AiAdvisor } from "./AiAdvisor";
 import { DeepScanModal } from "./DeepScanModal";
 import { ModuleIntelStrip } from "./ModuleIntelStrip";
 import { PortfolioOverview } from "./PortfolioOverview";
-import { calcWinRate } from "../utils/winRate";
 import { PortfolioPanel } from "./PortfolioPanel";
 import { NewsPanel } from "./NewsPanel";
 import { VirtualizedScoopList } from "./VirtualizedScoopList";
@@ -94,8 +93,7 @@ export function TabStocks() {
         <PortfolioOverview
           label="WATCHLIST VALUE"
           value={result?.portfolio_value}
-          subtitle="Demo holdings · NVDA, AAPL, TSLA, MSFT · Monitor only"
-          winRate={calcWinRate(result?.recommendations)}
+          subtitle="Tracked holdings · Monitor only"
           module="trades"
         />
         <div className="grid-2" style={{ marginBottom: "1rem" }}>

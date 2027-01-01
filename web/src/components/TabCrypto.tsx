@@ -10,7 +10,6 @@ import { AiAdvisor } from "./AiAdvisor";
 import { DeepScanModal } from "./DeepScanModal";
 import { ModuleIntelStrip } from "./ModuleIntelStrip";
 import { PortfolioOverview } from "./PortfolioOverview";
-import { calcWinRate } from "../utils/winRate";
 import { PortfolioPanel } from "./PortfolioPanel";
 import { NewsPanel } from "./NewsPanel";
 import { CryptoActivityPanel } from "./CryptoActivityPanel";
@@ -94,8 +93,7 @@ export function TabCrypto() {
         <PortfolioOverview
           label="CRYPTO PORTFOLIO VALUE"
           value={result?.portfolio_value}
-          subtitle="Demo · BTC, ETH, SOL · Monitor only"
-          winRate={calcWinRate(result?.recommendations)}
+          subtitle="Tracked crypto holdings · Monitor only"
           module="crypto"
         />
         <div className="grid-2" style={{ marginBottom: "1rem" }}>

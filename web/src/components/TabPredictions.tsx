@@ -8,7 +8,6 @@ import { AiAdvisor } from "./AiAdvisor";
 import { DeepScanModal } from "./DeepScanModal";
 import { ModuleIntelStrip } from "./ModuleIntelStrip";
 import { PortfolioOverview } from "./PortfolioOverview";
-import { calcWinRate } from "../utils/winRate";
 import { PredictionActivityPanel } from "./PredictionActivityPanel";
 import { NewsPanel } from "./NewsPanel";
 import { PredictionTracker } from "./PredictionTracker";
@@ -124,9 +123,9 @@ export function TabPredictions() {
             ? "Research board · no prediction-market handoffs · Monitor only"
             : simMode
               ? "Simulation · virtual bankroll · Monitor only"
-              : "Demo · war, celebrity & Fed markets · Monitor only"
+              : "Tracked prediction research · Monitor only"
         }
-        winRate={calcWinRate(result?.recommendations)}
+        simulation={simMode}
         module="predictions"
       />
       <div className="grid-2" style={{ marginBottom: "1rem" }}>
