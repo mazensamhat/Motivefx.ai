@@ -1,7 +1,7 @@
 import { formatMotiveSignalScore, resolveMotiveRating, type MotiveRatingContext } from "../utils/motiveRating";
 
 interface Props {
-  value: number;
+  value: number | null;
   action?: string;
   /** advisor = Motive Signal ring · winrate = hero calculated win-rate (green) */
   variant?: "advisor" | "winrate";
@@ -14,6 +14,7 @@ export function AiRadialGauge({
   variant = "advisor",
   context: _context = "markets",
 }: Props) {
+  if (value == null || !Number.isFinite(value)) return <div className="ai-radial-gauge" aria-label="Signal score unavailable"><strong>Unavailable</strong></div>;
   const pct = Math.min(100, Math.max(0, Math.round(value)));
   const isWinRate = variant === "winrate";
   const r = isWinRate ? 36 : 28;

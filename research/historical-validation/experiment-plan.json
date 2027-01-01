@@ -1,0 +1,19 @@
+{
+  "version": "CRYPTO_HISTORY_RESEARCH_V1",
+  "purpose": "Internal counterfactual research only; not archived Motive Signal accuracy or licensed customer data",
+  "source": "Coinbase Exchange public daily candles; USD quote; no account or paid access",
+  "products": ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "ADA-USD", "LTC-USD", "LINK-USD", "USDT-USD"],
+  "download_start": "2019-01-01",
+  "download_end_exclusive": "2027-01-01",
+  "development_start": "2020-01-01",
+  "validation_start": "2024-01-01",
+  "test_start": "2025-01-01",
+  "horizon_days": 30,
+  "sample_stride_days": 30,
+  "flat_return_threshold_pct": 1.0,
+  "candidates": ["momentum_20", "momentum_60", "trend_50_200"],
+  "selection": "Highest validation macro asset accuracy excluding stablecoins, then alphabetical candidate name. Test opened once; no retuning.",
+  "baselines": ["always_up", "always_flat", "always_down"],
+  "gates": "Candidate must beat every fixed baseline on test macro accuracy and most per-asset comparisons; report dependence and missing data. No production promotion from this research alone.",
+  "limitations": ["Current selected universe has survivorship bias", "Historical daily-close proxies are not executable prices", "Retrospective source revisions and latency are unknown", "Markets may be missing during delisting or before listing", "No inferred zero, interpolation or forward fill", "Stablecoins reported separately", "Different assets remain correlated", "Not a recreation of historical proprietary factors"]
+}

@@ -41,10 +41,14 @@ jobs:
       - run: pip install playwright==1.57.0
       - run: python -m playwright install --with-deps chromium
       - run: python tests/home-opportunity-browser.py
+      - run: python tests/crypto-score-browser.py
+      - run: python -m unittest discover -s research/historical-validation -p "test_*.py"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: home-opportunity-action-evidence
-          path: test-results/home-actions/
+          path: |
+            test-results/home-actions/
+            test-results/crypto-score/
           retention-days: 7
           if-no-files-found: ignore

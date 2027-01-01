@@ -379,8 +379,9 @@ export async function buildHomeBriefing(opts: {
   }
 
   for (const w of whales.slice(0, 3)) {
-    const conf = 78;
-    const stance = resolveStanceFromScore(conf);
+    // Volume and transfers are activity context, not signed price evidence.
+    const conf = null;
+    const stance = "unassessed";
     const asset = w.asset ?? "BTC";
     const signals = isVolumeProxy(w) ? ["Trading volume", "Market activity", "Volume proxy"] : pickSignalsForOpportunity({
       module: "crypto",
@@ -394,17 +395,19 @@ export async function buildHomeBriefing(opts: {
       dataQuality: evidenceQuality("crypto", w as unknown as Record<string,unknown>, "Crypto market feed"),
       module: "crypto",
       symbol: asset,
-      title: stancePhrase(stance),
+      title: "Market activity context",
       stance,
       confidence: conf,
+      scoreStatus: "UNAVAILABLE",
+      scoreReason: "Activity alone does not establish a directional score. Historical validation is incomplete.",
       expectedMove: isVolumeProxy(w) ? "Trading-volume context" : "On-chain context",
-      riskLevel: "medium",
-      stars: stars(conf),
+      riskLevel: "unknown",
+      stars: 0,
       signals,
       reasons: [
         `$${asset}: ~$${Math.floor(Number(w.amountUsd) / 1_000_000)}M ${w.sourceType === "DERIVED" || /not a single whale|24h vol|proxy/i.test(w.note ?? "") ? "reported trading volume" : "reported transfer value"} — ${w.note ?? w.direction ?? "exchange flow"}.`,
         `$${asset}: ${isVolumeProxy(w) ? "Trading volume is a market-activity proxy, not a verified whale transaction." : "Wallet activity is volatility context, not a trade instruction."}`,
-        stancePlainExplain(stance),
+        "Directional score unavailable: unsigned market activity is not a bullish or bearish signal.",
       ],
     });
   }

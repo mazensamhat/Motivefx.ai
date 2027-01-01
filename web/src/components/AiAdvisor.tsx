@@ -17,7 +17,8 @@ import { RiskBadge } from "./RiskBadge";
 import { SignalChip } from "./SignalChip";
 import { TerminalRow } from "./TerminalRow";
 
-function riskFromConfidence(confidence: number): string {
+function riskFromConfidence(confidence: number | null): string {
+  if (confidence == null || !Number.isFinite(confidence)) return "unknown";
   if (confidence >= 80) return "low";
   if (confidence >= 65) return "medium";
   if (confidence >= 50) return "high";
@@ -55,7 +56,7 @@ export function AiAdvisor({
   const [explain, setExplain] = useState<{
     title: string;
     symbol?: string;
-    confidence: number;
+    confidence: number | null;
     reasons: string[];
     signals?: string[];
     action?: string;
@@ -157,7 +158,7 @@ export function AiAdvisor({
                     <SignalChip
                       key={s}
                       label={s}
-                      detail={{ symbol: top.symbol, confidence: top.confidence }}
+                      detail={{ symbol: top.symbol, confidence: top.confidence ?? undefined }}
                     />
                   ))}
                 </div>
@@ -229,7 +230,7 @@ function AdvisorRow({
   onExplain: (v: {
     title: string;
     symbol?: string;
-    confidence: number;
+    confidence: number | null;
     reasons: string[];
     signals?: string[];
     action?: string;

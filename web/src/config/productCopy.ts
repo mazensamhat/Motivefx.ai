@@ -12,8 +12,8 @@ export const LABELS = {
   marketIntelligence: "Market intelligence",
 } as const;
 
-export function formatSignalStrength(pct: number): string {
-  return `${pct}% desk attention`;
+export function formatSignalStrength(pct: number | null): string {
+  return typeof pct === "number" && Number.isFinite(pct) ? `${pct}/100 desk attention` : "Desk attention unavailable";
 }
 
 export function formatAiConfidence(pct: number): string {

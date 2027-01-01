@@ -84,7 +84,7 @@ export function TabHome({ onNavigate, onOpenGlossary }: Props) {
   const [explain, setExplain] = useState<{
     title: string;
     symbol?: string;
-    confidence: number;
+    confidence: number | null;
     reasons: string[];
     signals?: string[];
     module?: string;
@@ -455,7 +455,7 @@ export function TabHome({ onNavigate, onOpenGlossary }: Props) {
                   title="What is desk attention?"
                 >
                   <span className="metric-label">Desk attention</span>
-                  <span className="metric-value">{o.confidence}%</span>
+                  <span className="metric-value">{o.confidence == null ? "Unavailable" : `${o.confidence}/100`}</span>
                 </button>
                 {o.probability != null && (
                   <button
@@ -463,17 +463,17 @@ export function TabHome({ onNavigate, onOpenGlossary }: Props) {
                     className="opportunity-metric-btn"
                     onClick={() =>
                       inspectDetail({
-                        title: `Probability · ${o.symbol}`,
+                        title: `Motive Signal · ${o.symbol}`,
                         category: "Probability Engine",
-                        definition: `Probability Engine estimates ${o.probability}% likelihood under current signals (model confidence ${o.modelConfidence ?? o.confidence}%). Educational context only — not a forecast.`,
+                        definition: `Motive Signal ${o.probability}/100 summarizes evidence alignment. Evidence quality ${o.modelConfidence ?? "unavailable"}; not a calibrated probability or forecast.`,
                         symbol: o.symbol,
                         confidence: o.probability,
                       })
                     }
                     title="Probability Engine"
                   >
-                    <span className="metric-label">Probability</span>
-                    <span className="metric-value">{o.probability}%</span>
+                    <span className="metric-label">Motive Signal</span>
+                    <span className="metric-value">{o.probability}/100</span>
                   </button>
                 )}
                 <button
@@ -493,7 +493,7 @@ export function TabHome({ onNavigate, onOpenGlossary }: Props) {
                     label={s}
                     detail={{
                       symbol: o.symbol,
-                      confidence: o.confidence,
+                      confidence: o.confidence ?? undefined,
                       contextLines: o.reasons?.slice(0, 3),
                       journalMeta: { module: o.module, symbol: o.symbol, signalTitle: o.title },
                       deepDiveModule:

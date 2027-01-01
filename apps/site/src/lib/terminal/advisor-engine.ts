@@ -6,7 +6,7 @@ export type Recommendation = {
 
   action: string;
 
-  confidence: number;
+  confidence: number | null;
 
   headline: string;
 
@@ -118,7 +118,7 @@ function localNarrative(module: string, summary: string, recs: Recommendation[])
 
     summary,
 
-    `CONCLUSION: ${conclusion}`,
+    recs.some((r) => typeof r.confidence === "number") ? `CONCLUSION: ${conclusion}` : "CONCLUSION: Directional assessment unavailable.",
 
     "Informational context only — not financial advice.",
 
@@ -376,68 +376,6 @@ export async function analyzeStockPortfolio(holdings: Array<{ symbol: string; sh
 
 
 
-function buildCryptoReasons(
-
-  sym: string,
-
-  amount: number,
-
-  avg: number | undefined,
-
-  action: string,
-
-  confidence: number,
-
-  whaleNote?: string
-
-): string[] {
-
-  const reasons: string[] = [];
-
-  if (amount > 0) {
-
-    reasons.push(
-
-      avg
-
-        ? `Ledger: ${amount} ${sym} units at ~$${avg} avg — on-chain desk uses this for exposure context.`
-
-        : `Ledger: ${amount} ${sym} units tracked.`
-
-    );
-
-  }
-
-  if (whaleNote) {
-
-    reasons.push(whaleNote);
-
-    reasons.push("Large wallet moves often precede volatility windows — monitor exchange inflows/outflows.");
-
-  } else {
-
-    reasons.push(`No whale alerts tied to $${sym} in the last scan window.`);
-
-    reasons.push("Score reflects spot liquidity tier and recent on-chain activity density.");
-
-  }
-
-  if (sym === "BTC" || sym === "ETH") {
-
-    reasons.push(`${sym} receives higher baseline weighting due to depth and cross-exchange liquidity.`);
-
-  }
-
-  reasons.push(scoreVerdict(action, confidence));
-
-  reasons.push("Informational context only — not a buy, sell, or hold recommendation.");
-
-  return reasons.slice(0, 6);
-
-}
-
-
-
 export async function analyzeCryptoPortfolio(holdings: Array<{ symbol: string; amount?: number; avg_cost?: number }>) {
 
   const whales = await fetchWhaleAlerts();
@@ -454,11 +392,8 @@ export async function analyzeCryptoPortfolio(holdings: Array<{ symbol: string; a
 
     const avg = h.avg_cost;
 
-    const score = sym === "BTC" || sym === "ETH" ? 68 : 55;
-
-    const action = resolveStanceFromScore(score);
-
-    const confidence = score;
+    const action = "unassessed";
+    const confidence = null;
 
     const w = whaleByAsset[sym];
 
@@ -470,7 +405,13 @@ export async function analyzeCryptoPortfolio(holdings: Array<{ symbol: string; a
 
 
 
-    const reasons = buildCryptoReasons(sym, amount, avg, action, confidence, whaleNote);
+    const reasons = [
+      `${sym}: a directional score is unavailable; volume or transfers alone do not establish a price forecast.`,
+      ...(amount > 0 ? [`Ledger: ${amount} ${sym} units tracked${typeof avg === "number" && Number.isFinite(avg) ? ` at ~$${avg} average cost` : ""}.`] : []),
+      ...(whaleNote ? [whaleNote, "Reported activity is context; it does not establish buying or selling pressure."] : ["No matching activity observation was returned."]),
+      "Historical validation is incomplete. No symbol-based score or stance is substituted.",
+      "Informational context only — not a buy, sell, or hold recommendation.",
+    ];
 
 
 
@@ -482,11 +423,11 @@ export async function analyzeCryptoPortfolio(holdings: Array<{ symbol: string; a
 
       confidence,
 
-      headline: `${sym} on-chain context`,
+      headline: `${sym} market activity context`,
 
       reasoning: reasons[0] ?? `${sym} desk scan`,
 
-      signals: whaleNote ? ["Whale Alert", "On-Chain"] : ["On-Chain Lens"],
+      signals: whaleNote ? ["Reported market activity"] : [],
 
       reasons,
 
@@ -496,7 +437,7 @@ export async function analyzeCryptoPortfolio(holdings: Array<{ symbol: string; a
 
 
 
-  return { summary: `Analyzed ${holdings.length} crypto positions against whale and spot feeds.`, recs };
+  return { summary: `Reviewed ${holdings.length} crypto positions for available activity context; directional scores are unavailable.`, recs };
 
 }
 

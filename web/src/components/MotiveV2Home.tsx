@@ -82,7 +82,7 @@ export function MotiveV2Home({ onNavigate }: Props) {
   if (loading && !b) return <div className="loading">Building your Motive brief…</div>;
   if (!b) return <div className="empty">Motive brief unavailable. <button className="btn btn-sm" onClick={() => void refresh()}>Retry</button></div>;
 
-  const picks = [...b.opportunities].sort((a, z) => (z.rankingScore ?? z.confidence) - (a.rankingScore ?? a.confidence)).slice(0, showAll ? undefined : 4);
+  const picks = [...b.opportunities].sort((a, z) => (z.rankingScore ?? z.confidence ?? 0) - (a.rankingScore ?? a.confidence ?? 0)).slice(0, showAll ? undefined : 4);
   const greeting = b.greeting || "Your Motive Brief";
   const highConfidence = b.opportunities.filter((o) => (o.modelConfidence ?? 0) >= 80).length;
 
@@ -150,6 +150,7 @@ export function MotiveV2Home({ onNavigate }: Props) {
             <article className="v2-pick-card home-action-card" key={o.id}>
               <div className="v2-pick-top"><button type="button" className="home-pick-title" aria-label={`Review ${o.symbol}`} onClick={() => setReview({ type: "opportunity", source: o })}>{o.symbol}</button><span className={`v2-view ${opportunityView(o).toLowerCase()}`}>{opportunityView(o)}</span></div>
               <div className="v2-signal"><span>Motive Signal</span><b>{reportedScore(o.confidence) ?? "—"}</b><em>/100</em></div>
+              {o.scoreStatus === "UNAVAILABLE" && <small role="note">{o.scoreReason ?? "A validated directional score is unavailable."}</small>}
               <div className="v2-pick-meta"><span>{reportedScore(o.modelConfidence) != null ? `Reported confidence ${reportedScore(o.modelConfidence)}/100` : "Evidence confidence not provided"}</span><span>{riskLabel(o.riskLevel)}</span></div>
               <p>{o.reasons?.[0] ?? o.title}</p>
               {o.dataQuality && <small>{o.dataQuality.provider} · {o.dataQuality.kind === "derived" ? "Derived proxy" : "Observed source"} · {o.dataQuality.freshness}</small>}
