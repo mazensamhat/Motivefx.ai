@@ -181,7 +181,7 @@ export interface HomeOpportunity {
   confidence: number | null;
   expectedMove: string;
   riskLevel: string;
-  stars: number;
+  stars: number | null;
   signals: string[];
   reasons: string[];
   /** Phase 2 Probability Engine */

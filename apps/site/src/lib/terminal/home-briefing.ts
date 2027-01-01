@@ -402,7 +402,7 @@ export async function buildHomeBriefing(opts: {
       scoreReason: "Activity alone does not establish a directional score. Historical validation is incomplete.",
       expectedMove: isVolumeProxy(w) ? "Trading-volume context" : "On-chain context",
       riskLevel: "unknown",
-      stars: 0,
+      stars: null,
       signals,
       reasons: [
         `$${asset}: ~$${Math.floor(Number(w.amountUsd) / 1_000_000)}M ${w.sourceType === "DERIVED" || /not a single whale|24h vol|proxy/i.test(w.note ?? "") ? "reported trading volume" : "reported transfer value"} — ${w.note ?? w.direction ?? "exchange flow"}.`,

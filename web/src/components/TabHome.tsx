@@ -412,7 +412,7 @@ export function TabHome({ onNavigate, onOpenGlossary }: Props) {
               data-brand={APP_MODULE_TO_BRAND[o.module] ?? "trades"}
             >
               <div className="opportunity-card-top">
-                <Stars count={o.stars} />
+                {o.stars == null ? <span>Not assessed</span> : <Stars count={o.stars} />}
                 <span className={`terminal-tag terminal-tag-${rating.variant}`}>{rating.shortLabel}</span>
                 <RiskBadge
                   level={o.riskLevel}
