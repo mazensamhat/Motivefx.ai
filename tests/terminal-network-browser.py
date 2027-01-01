@@ -22,6 +22,8 @@ script="""(()=>{
   return Response.json({accessToken:'qa-new',refreshToken:'qa-next'});
  }
  if(url.pathname==='/api/intel/replay'){window.__networkReads.push('history');
+  if(mode==='body-timeout'||mode==='error-body-timeout')return {status:mode==='body-timeout'?200:503,ok:mode==='body-timeout',json:()=>new Promise(()=>{})};
+  if(mode==='invalid-body')return new Response('PRIVATE body fixture',{status:200});
   if(window.__networkReads.length===1)return Response.json({},{status:401});
   return Response.json({snapshots:[],scanned:0,pageSize:50,hasMore:false,nextCursor:null,limitation:'Controlled QA',retrievedAt:'2026-12-31T00:00:00Z'});
  }return original(u,o);
@@ -33,7 +35,7 @@ with sync_playwright() as p:
  opts=dict(headless=True,args=['--no-sandbox'])
  if os.getenv('CHROMIUM_PATH'):opts['executable_path']=os.environ['CHROMIUM_PATH']
  browser=p.chromium.launch(**opts)
- for mode in ['timeout','offline','unavailable','malformed','rejected','success']:
+ for mode in ['timeout','offline','unavailable','malformed','rejected','success','body-timeout','error-body-timeout','invalid-body']:
   ctx,page,errors=r.render(browser,390,'web',False,entry_hash=entry,ready_selector='body',extra_init=script.replace('MODE',json.dumps(mode)))
   panel=page.locator('.historical-replay')
   try:panel.wait_for(timeout=5000)
@@ -41,11 +43,11 @@ with sync_playwright() as p:
   if mode=='success':page.get_by_text('No identified records in this page.',exact=False).wait_for()
   else:panel.get_by_role('alert').wait_for()
   values=page.evaluate("({access:localStorage.getItem('motivefx_access_token'),refresh:localStorage.getItem('motivefx_refresh_token'),reads:window.__networkReads,events:window.__networkErrors})")
-  assert values['reads']==(['history','refresh','history'] if mode=='success' else ['history','refresh']),values
+  assert values['reads']==(['history','refresh','history'] if mode=='success' else ['history'] if mode in ['body-timeout','error-body-timeout','invalid-body'] else ['history','refresh']),values
   assert values['refresh']==('qa-next' if mode=='success' else None if mode=='rejected' else 'qa-refresh'),values
   if mode not in ['success','rejected']:
-   assert values['events'][0]['requestContext']==dict(operation='history',method='GET',phase='refresh')
-   assert 'qa-refresh' not in json.dumps(values['events']) and 'QA-ONLY' not in json.dumps(values['events'])
+   assert values['events'][0]['requestContext']==dict(operation='history',method='GET',phase='body' if mode in ['body-timeout','error-body-timeout','invalid-body'] else 'refresh')
+   assert 'qa-refresh' not in json.dumps(values['events']) and 'QA-ONLY' not in json.dumps(values['events']) and 'PRIVATE body fixture' not in json.dumps(values['events'])
   else:assert not values['events']
   assert not errors,errors
   if mode=='timeout':panel.screenshot(path=str(OUT/'timeout-fixture-390.png'))

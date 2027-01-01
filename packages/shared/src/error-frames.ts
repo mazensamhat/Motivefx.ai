@@ -15,6 +15,6 @@ export function safeRequestContext(value: unknown) {
   const data = value as Record<string, unknown>;
   if (!["home", "history", "research", "advisor", "market", "auth", "other"].includes(data.operation as string)
     || !["GET", "POST", "PUT", "DELETE"].includes(data.method as string)
-    || !["initial", "refresh", "retry"].includes(data.phase as string)) return undefined;
+    || !["initial", "refresh", "retry", "body"].includes(data.phase as string)) return undefined;
   return { operation: data.operation as string, method: data.method as string, phase: data.phase as string };
 }

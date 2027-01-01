@@ -223,6 +223,13 @@ test('network context retains only fixed labels and discards all caller-supplied
  for(const context of [null,[],{operation:'private-owner',method:'GET',phase:'initial'},{operation:'history',method:'SECRET',phase:'initial'},{operation:'history',method:'GET',phase:'private-owner'}])await POST(new Request('https://motive.test/api/client-error',{method:'POST',body:JSON.stringify({requestContext:context})}));
  assert.ok(calls.persisted.slice(1).every(e=>!('requestContext' in e.metadata)));
 });
+test('response-body diagnostics retain only the validated body phase',async()=>{
+ const {POST,calls}=await loadClientErrorRoute();
+ await POST(new Request('https://motive.test/api/client-error',{method:'POST',body:JSON.stringify({requestContext:{operation:'history',method:'GET',phase:'body',response:'PRIVATE payload'}})}));
+ assert.deepEqual(JSON.parse(JSON.stringify(calls.persisted[0].metadata.requestContext)),{operation:'history',method:'GET',phase:'body'});
+ assert.doesNotMatch(JSON.stringify(calls.persisted),/PRIVATE payload/);
+});
+
 test('null and primitive telemetry bodies do not crash intake',async()=>{const {POST,calls}=await loadClientErrorRoute();for(const body of ['null','42','[]','true'])assert.equal((await POST(new Request('https://motive.test/api/client-error',{method:'POST',body}))).status,202);assert.equal(calls.persisted.length,4);});
 
 test('Ops groups failures by safe context while old and malformed context remain unknown',async()=>{

@@ -12,9 +12,9 @@ function fixture(retry,firstResponse=()=>new Response('{}',{status:401}),refresh
  const localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
  const globals={Error,TypeError,AbortController,AbortSignal:{},Response,URL,URLSearchParams,localStorage,reportClientError:e=>events.push(e),
   setTimeout:(fn,ms)=>{const id=++timerId;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id),
-  fetch:async(path,init)=>{calls.push({path,init});if(calls.length===1)return firstResponse();if(calls.length===2)return refreshStep?refreshStep({path,init,timers,calls,values}):Response.json({accessToken:'qa-new',refreshToken:'qa-next'});return retry({path,init,timers,calls});}};
- vm.runInNewContext(source+'; globalThis.get=apiGet; globalThis.post=apiPost;',globals);
- return {get:globals.get,post:globals.post,calls,events,timers,values};
+  fetch:async(path,init)=>{calls.push({path,init});if(calls.length===1)return firstResponse({path,init,timers,calls,values});if(calls.length===2)return refreshStep?refreshStep({path,init,timers,calls,values}):Response.json({accessToken:'qa-new',refreshToken:'qa-next'});return retry({path,init,timers,calls});}};
+ vm.runInNewContext(source+'; globalThis.get=apiGet; globalThis.post=apiPost; globalThis.put=apiPut; globalThis.del=apiDelete; globalThis.authGet=authGet; globalThis.authPost=authPost;',globals);
+ return {get:globals.get,post:globals.post,put:globals.put,del:globals.del,authGet:globals.authGet,authPost:globals.authPost,calls,events,timers,values};
 }
 test('401 refresh retry works without AbortSignal.timeout and keeps one deadline',async()=>{
  const f=fixture(({init,timers,calls})=>{assert.equal(init.signal,calls[0].init.signal);assert.equal(timers.size,1);assert.equal([...timers.values()][0].ms,25000);return Response.json({ok:true});});
@@ -72,4 +72,33 @@ for(const status of [200,401])test(`a stale refresh ${status} cannot overwrite o
 });
 test('a refresh completing after logout cannot resurrect the session',async()=>{
  const f=fixture(()=>assert.fail('no retry'),undefined,({values})=>{values.clear();return Response.json({accessToken:'stale-access',refreshToken:'stale-refresh'});});await assert.rejects(f.get('/home/briefing'));assert.equal(f.values.size,0);assert.equal(f.calls.length,2);
+});
+
+for(const status of [200,503])test(`HTTP ${status} response body shares the original deadline even when it ignores abort`,async()=>{
+ let finish;
+ const f=fixture(null,({timers})=>({status,ok:status===200,json:()=>new Promise(resolve=>{finish=resolve;assert.equal(timers.size,1);queueMicrotask(()=>[...timers.values()][0].fn());})}));
+ await assert.rejects(f.get('/intel/replay?symbol=PRIVATE'),/Still loading/);
+ assert.equal(f.calls.length,1);assert.equal(f.timers.size,0);assert.equal(f.values.get('motivefx_access_token'),'qa-old');
+ assert.equal(f.events.length,1);assert.equal(f.events[0].errorName,'NETWORK_TIMEOUT');assert.equal(f.events[0].requestContext.phase,'body');
+ finish({late:true});await new Promise(resolve=>setImmediate(resolve));assert.equal(f.events.length,1);
+});
+test('malformed successful response gives a recoverable message without leaking its body',async()=>{
+ const f=fixture(null,()=>new Response('PRIVATE response content',{status:200}));
+ await assert.rejects(f.get('/intel/replay'),/unreadable response/);
+ assert.equal(f.events.length,1);assert.equal(f.events[0].errorName,'INVALID_RESPONSE');assert.equal(f.events[0].requestContext.phase,'body');
+ assert.doesNotMatch(JSON.stringify(f.events),/PRIVATE response content/);assert.equal(f.timers.size,0);
+});
+test('retry body uses the same deadline after successful refresh',async()=>{
+ const f=fixture(({timers,init,calls})=>({status:200,ok:true,json:()=>new Promise((resolve,reject)=>{assert.equal(init.signal,calls[0].init.signal);assert.equal(timers.size,1);queueMicrotask(()=>[...timers.values()][0].fn());})}));
+ await assert.rejects(f.get('/home/briefing'),/Still loading/);assert.equal(f.calls.length,3);assert.equal(f.events[0].requestContext.phase,'body');assert.equal(f.timers.size,0);
+});
+
+for(const method of ['get','post','put','del','authGet','authPost'])test(`${method} keeps the deadline active through JSON decoding`,async()=>{
+ const f=fixture(null,({timers})=>({status:200,ok:true,json:async()=>{assert.equal(timers.size,1);return {ok:true};}}));
+ assert.equal((await f[method]('/qa-fixture',{})).ok,true);assert.equal(f.timers.size,0);assert.equal(f.calls.length,1);
+});
+test('a late rejected body is consumed without a second report',async()=>{
+ let fail;
+ const f=fixture(null,({timers})=>({status:200,ok:true,json:()=>new Promise((resolve,reject)=>{fail=reject;queueMicrotask(()=>[...timers.values()][0].fn());})}));
+ await assert.rejects(f.get('/intel/replay'),/Still loading/);fail(new Error('PRIVATE late body'));await new Promise(resolve=>setImmediate(resolve));assert.equal(f.events.length,1);
 });
