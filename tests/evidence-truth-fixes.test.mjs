@@ -13,7 +13,7 @@ test('insider filings preserve transaction meaning without invented prices or ba
  assert.equal(sale.amountUsd,27);assert.equal(sale.shares,12);assert.equal(sale.timestampKind,'transaction');
 });
 test('production Congress feed never returns examples; explicit demo records retain labels',async()=>{
- const feeds=await loadSiteModule('../apps/site/src/lib/terminal/feeds/index.ts',{'../market-truth':{getDataMode:()=> 'PRODUCTION',allowsDemoFeeds:mode=>mode==='DEMO'},'../provider-switches':{isProviderEnabled:()=>true},'../data-quality':{isOpenPrediction:()=>true},'../../ops/telemetry-envelope':{recordTelemetryDurable:async()=>{}},'../../../../../../packages/shared/src/insider-activity':insider});
+ const feeds=await loadSiteModule('../apps/site/src/lib/terminal/feeds/index.ts',{'./provider-json':{fetchProviderJson:()=>{throw Error('Congress fixture must not call crypto providers');}},'../market-truth':{getDataMode:()=> 'PRODUCTION',allowsDemoFeeds:mode=>mode==='DEMO'},'../provider-switches':{isProviderEnabled:()=>true},'../data-quality':{isOpenPrediction:()=>true},'../../ops/telemetry-envelope':{recordTelemetryDurable:async()=>{}},'../../../../../../packages/shared/src/insider-activity':insider});
  assert.equal((await feeds.fetchCongressTrades()).length,0);
  const demo=await feeds.fetchCongressTrades(2,'DEMO');assert.equal(demo.length,2);assert.ok(demo.every(r=>r.sourceType==='DEMO'&&r.simulation===true));
 });

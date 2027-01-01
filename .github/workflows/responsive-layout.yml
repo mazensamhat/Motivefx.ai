@@ -8,6 +8,7 @@ on:
       - 'tests/replay-chart-browser.py'
       - 'tests/score-history-browser.py'
       - 'tests/terminal-network-browser.py'
+      - 'tests/crypto-feed-availability-browser.py'
       - '.github/workflows/responsive-layout.yml'
 permissions:
   contents: read
@@ -35,6 +36,7 @@ jobs:
       - run: python tests/replay-chart-browser.py
       - run: python tests/score-history-browser.py
       - run: python tests/terminal-network-browser.py
+      - run: python tests/crypto-feed-availability-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -44,5 +46,6 @@ jobs:
             test-results/replay-chart/
             test-results/score-history/
             test-results/terminal-network/
+            test-results/crypto-availability/
           retention-days: 7
           if-no-files-found: ignore

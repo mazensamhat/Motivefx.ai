@@ -1,3 +1,4 @@
+import {fetchProviderJson} from "./provider-json";
 import { allowsDemoFeeds, getDataMode, type DataMode } from "../market-truth";
 import type { LiveFeedResult } from "../market-truth";
 
@@ -266,41 +267,21 @@ type CoinGeckoMarket = {
   price_change_percentage_24h?: number;
 };
 
-async function fetchCoinGeckoWhaleLike() {
-  const startedAt = Date.now();
-  try {
-    const res = await fetch(
-      "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=volume_desc&per_page=15&page=1&sparkline=false",
-      { next: { revalidate: 120 } }
-    );
-    await recordProviderResult(
-      "coingecko",
-      res.ok ? "ok" : "error",
-      startedAt,
-      res.ok ? undefined : `HTTP_${res.status}`
-    );
-    if (!res.ok) return [];
-    const rows = (await res.json()) as CoinGeckoMarket[];
-    return rows
-      .filter((r) => (r.total_volume ?? 0) >= 5_000_000)
-      .map((r) => {
-        const amountUsd = Math.round(r.total_volume ?? 0);
-        const bullish = (r.price_change_percentage_24h ?? 0) >= 0;
-        return {
-          asset: String(r.symbol ?? "").toUpperCase(),
-          amountUsd,
-          from: "24h volume proxy",
-          to: bullish ? "spot bid (net)" : "spot offer (net)",
-          direction: bullish ? "deposit" : "withdrawal",
-          note: `${r.name ?? r.symbol} · 24h vol $${(amountUsd / 1_000_000).toFixed(1)}M (not a single whale tx)`,
-          price: r.current_price,
-          timestamp: now(),
-        };
-      });
-  } catch {
-    await recordProviderResult("coingecko", "error", startedAt, "NETWORK_ERROR");
-    return [];
-  }
+async function fetchCoinGeckoWhaleLike(signal:AbortSignal,deadline:number) {
+  const startedAt=Date.now(),budgetMs=Math.min(2200,Math.max(0,deadline-Date.now()));
+  const result=await fetchProviderJson(
+    "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=volume_desc&per_page=15&page=1&sparkline=false",
+    {next:{revalidate:120}},budgetMs,signal);
+  const valid=result.status==="ok"&&Array.isArray(result.data);
+  await recordProviderResult("coingecko",valid?"ok":result.status==="timeout"?"timeout":"error",startedAt,
+    valid?undefined:result.status==="ok"?"INVALID_RESPONSE":result.errorCode,{stage:result.stage,budgetMs,role:"primary",consumerBudgetMs:2800});
+  if(!valid||result.status!=="ok")return [];
+  const rows=result.data as CoinGeckoMarket[];
+  return rows.filter(r=>r&&typeof r==="object"&&typeof r.total_volume==="number"&&Number.isFinite(r.total_volume)&&r.total_volume>=5_000_000).map(r=>{
+    const amountUsd=Math.round(r.total_volume!),bullish=(r.price_change_percentage_24h??0)>=0;
+    return {asset:String(r.symbol??"").toUpperCase(),amountUsd,from:"24h volume proxy",to:bullish?"spot bid (net)":"spot offer (net)",direction:bullish?"deposit":"withdrawal",
+      note:`${r.name??r.symbol} · 24h vol $${(amountUsd/1_000_000).toFixed(1)}M (not a single whale tx)`,price:r.current_price,timestamp:now()};
+  });
 }
 
 async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
@@ -335,9 +316,10 @@ export async function fetchWhaleAlertsWithMeta(
       simulation: false,
     }));
 
+  const controller=new AbortController(),deadline=Date.now()+2800;
   const live = (async (): Promise<LiveFeedResult<WhaleAlertRow>> => {
-    const gecko = await withTimeout(fetchCoinGeckoWhaleLike(), 2200);
-    if (gecko?.length) {
+    const gecko = await fetchCoinGeckoWhaleLike(controller.signal,deadline);
+    if (gecko?.length && !controller.signal.aborted && Date.now()<deadline) {
       return {
         items: tagDerived(gecko as WhaleAlertRow[]),
         status: "OK",
@@ -347,29 +329,20 @@ export async function fetchWhaleAlertsWithMeta(
       };
     }
 
-    if (key) {
+    if (key && !controller.signal.aborted && Date.now()<deadline) {
       const startedAt = Date.now();
       try {
-        const res = await withTimeout(
-          fetch("https://openapiv1.coinstats.app/coins?limit=12", {
-            headers: { "X-API-KEY": key },
-            next: { revalidate: 120 },
-          }),
-          2000
-        );
-        await recordProviderResult(
-          "coinstats",
-          res?.ok ? "ok" : res ? "error" : "timeout",
-          startedAt,
-          res?.ok ? undefined : res ? `HTTP_${res.status}` : "TIMEOUT"
-        );
-        if (res?.ok) {
-          const raw = (await res.json()) as
-            | { result?: Array<Record<string, unknown>> }
-            | Array<Record<string, unknown>>;
-          const rows = Array.isArray(raw) ? raw : raw.result ?? [];
-          const items = rows.slice(0, 12).map((r) => {
-            const amountUsd = Number(r.volume ?? r.marketCap ?? 0);
+        const budgetMs=Math.min(2000,deadline-Date.now());
+        const result=await fetchProviderJson("https://openapiv1.coinstats.app/coins?limit=12",{
+          headers:{"X-API-KEY":key},next:{revalidate:120},
+        },budgetMs,controller.signal);
+        const raw=result.status==="ok"?result.data:null;
+        const rows=Array.isArray(raw)?raw:raw&&typeof raw==="object"&&Array.isArray((raw as {result?:unknown}).result)?(raw as {result:unknown[]}).result:null;
+        await recordProviderResult("coinstats",rows?"ok":result.status==="timeout"?"timeout":"error",startedAt,
+          rows?undefined:result.status==="ok"?"INVALID_RESPONSE":result.errorCode,{stage:result.stage,budgetMs,role:"fallback",consumerBudgetMs:2800});
+        if (rows && !controller.signal.aborted && Date.now()<deadline) {
+          const items = rows.filter((r):r is Record<string,unknown>=>Boolean(r)&&typeof r==="object"&&!Array.isArray(r)).filter(r=>typeof r.volume==="number"&&Number.isFinite(r.volume)&&r.volume>0).slice(0, 12).map((r) => {
+            const amountUsd = r.volume as number;
             const change = Number(r.priceChange1d ?? 0);
             const bullish = change >= 0;
             return {
@@ -420,7 +393,9 @@ export async function fetchWhaleAlertsWithMeta(
     };
   })();
 
-  const raced = await withTimeout(live, 2800);
+  let raced:LiveFeedResult<WhaleAlertRow>|null;
+  try { raced=await withTimeout(live,2800); }
+  finally { controller.abort(); }
   if (raced) return raced;
 
   if (allowDemo) {
