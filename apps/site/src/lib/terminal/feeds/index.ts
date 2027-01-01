@@ -1529,7 +1529,7 @@ async function fetchLineMovesFromOddsApi(
             };
           }
           return {
-            items: demoLineMoves(),
+            items: demoFeedsAllowed() ? demoLineMoves() : [],
             source: "demo",
             updatedAt,
             error: withSharpNote(result.message),
@@ -1549,7 +1549,7 @@ async function fetchLineMovesFromOddsApi(
       };
     }
     return {
-      items: demoLineMoves(),
+      items: demoFeedsAllowed() ? demoLineMoves() : [],
       source: "demo",
       updatedAt,
       error: withSharpNote(
@@ -1561,7 +1561,7 @@ async function fetchLineMovesFromOddsApi(
     };
   } catch (err) {
     return {
-      items: demoLineMoves(),
+      items: demoFeedsAllowed() ? demoLineMoves() : [],
       source: "demo",
       updatedAt,
       error: withSharpNote(
@@ -1609,7 +1609,7 @@ async function fetchLineMovesUncached(
 
   if (sharpKey && sharpNote) {
     return {
-      items: demoLineMoves(),
+      items: demoFeedsAllowed() ? demoLineMoves() : [],
       source: "demo",
       updatedAt,
       error: `${sharpNote} THE_ODDS_API_KEY not configured — showing sample lines.`,
@@ -1617,7 +1617,7 @@ async function fetchLineMovesUncached(
   }
 
   return {
-    items: demoLineMoves(),
+    items: demoFeedsAllowed() ? demoLineMoves() : [],
     source: "demo",
     updatedAt,
     error:
@@ -1674,12 +1674,11 @@ function matchesRequestedSport(item: LineMoveItem, sport: string): boolean {
 }
 
 function filterBoardBySport(items: LineMoveItem[], sport: string): LineMoveItem[] {
-  const exact = items.filter((i) => matchesRequestedSport(i, sport));
-  if (exact.length) return exact;
-  // Soft family fallback: americanfootball_nfl → any americanfootball_*
-  const family = sport.trim().toLowerCase().split("_")[0];
-  if (!family) return [];
-  return items.filter((i) => (i.sportKey || "").toLowerCase().startsWith(`${family}_`));
+  // Explicit leagues must stay exact: college football is not an NFL match,
+  // and WNBA/NCAAB rows must not suppress the NBA fallback. Broad family
+  // requests are already handled by matchesRequestedSport. The caller labels
+  // any final mixed-board fallback instead of silently treating it as exact.
+  return items.filter((i) => matchesRequestedSport(i, sport));
 }
 
 export async function fetchLineMovesWithMeta(
@@ -1691,6 +1690,8 @@ export async function fetchLineMovesWithMeta(
   );
   const withCacheMeta = <T extends FeedMeta>(meta: T): T => ({
     ...meta,
+    error: meta.error && !demoFeedsAllowed()
+      ? meta.error.replace(/showing sample lines\./gi, "live lines unavailable.") : meta.error,
     cacheTtlMs: ODDS_CACHE_TTL_MS,
   });
 
@@ -1760,9 +1761,9 @@ export async function fetchLineMovesWithMeta(
   return withCacheMeta({
     ...board,
     items: diversifyLineMoves(board.items),
-    error:
-      board.error ??
-      `No live ${requestedSport} lines right now — showing mixed board.`,
+    error: board.error ?? (board.items.length
+      ? `No live ${requestedSport} lines right now — showing mixed board.`
+      : `Live ${requestedSport} lines unavailable.`),
   });
 }
 

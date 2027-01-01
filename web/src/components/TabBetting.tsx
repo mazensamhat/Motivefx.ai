@@ -134,7 +134,6 @@ export function TabBetting() {
 
   const bankroll = simMode ? simulation?.bankroll : result?.portfolio_value;
   const activeCount = result?.recommendations?.length ?? lines.data?.items.length ?? 0;
-  const settledCount = Math.max(0, (result?.picks?.length ?? 0) || Math.round(activeCount * 1.5));
 
   return (
     <>
@@ -147,7 +146,7 @@ export function TabBetting() {
           <span className="mf-stat-lbl">{androidPlaySafe ? "Signals" : "Active"}</span>
         </div>
         <div className="mf-stat-card">
-          <span className="mf-stat-val">{settledCount}</span>
+          <span className="mf-stat-val" title="Actual settled outcomes are not available in this summary.">—</span>
           <span className="mf-stat-lbl">{androidPlaySafe ? "Reviewed" : "Settled"}</span>
         </div>
         <div className="mf-stat-card">
@@ -229,7 +228,7 @@ export function TabBetting() {
                       : lines.data?.provider === "mixed"
                         ? "Live · SharpAPI + Odds API"
                         : "Live"
-                  : "Sample"}{" "}
+                  : (lines.data?.items.length ?? 0) > 0 ? "Sample" : "Unavailable"}{" "}
                 · {linesUpdated}
                 {(() => {
                   const provider = lines.data?.provider;
