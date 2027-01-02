@@ -1,0 +1,18 @@
+{
+  "id": "MOTIVEFX_INTERNAL_FORWARD_2027Q1_V1",
+  "decision_start": "2027-01-03T00:00:00+00:00",
+  "decision_end_exclusive": "2027-04-03T00:00:00+00:00",
+  "metrics_release_after": "2027-05-04T00:00:00+00:00",
+  "horizon_days": 30,
+  "products": ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "ADA-USD", "LTC-USD", "LINK-USD", "USDT-USD"],
+  "stablecoin_controls": ["USDT-USD"],
+  "target": "Three-class +/-1 percent return between completed USD daily-close proxies, ending at recorded_at + 30 calendar days; not execution-price return",
+  "capture": "At most one immutable forecast per product/UTC date, after actual source retrieval. Never backfill a missed forecast day. Skip the first 15 minutes of UTC day. At most two bounded collection attempts per UTC date.",
+  "source_policy": "Internal research only; original Coinbase bytes/checksums and exact USD Kraken cross-checks. No keys, paid services, customer distribution or live score changes.",
+  "label_policy": "Primary valid prices, corroborated prices and disputed endpoints remain separate. Never combine entry from one venue with exit from another. Corroboration requires <=2 percent endpoint differences and the same return class.",
+  "baselines": ["always_up", "always_flat", "always_down", "frozen_training_majority"],
+  "metrics": "Report capture/label coverage, all-primary and corroborated accuracy separately, macro asset and balanced class accuracy, missing/disputed labels and abstention. Daily 30-day outcomes overlap; use 30-day date blocks, not an iid confidence interval.",
+  "holdout": "All history inspected before freeze is development data, including 2025-2026. Future outcome accuracy is withheld until metrics_release_after. Operational status exposes counts only. No refitting or model/plan/source-code changes within this test.",
+  "promotion": "Never automatic. A 90-day experiment is preliminary and cannot establish calibrated probabilities; require rights, sufficient independent evidence and a separate release review before changing customer scores.",
+  "host_limit": "Runs on the existing Windows host only while the current user is logged in. Does not wake the machine. Offline or missed days remain missing. No cloud runner or paid availability guarantee."
+}
