@@ -29,3 +29,29 @@ The price-only candidate cannot reconstruct the historical desk, narrative, sour
 On Windows, if Python cannot verify the ECB issuer chain, use the system TLS trust store through PowerShell to download each exact manifest URL to `ecb-history/{USD,GBP,JPY}-per-EUR.csv`, then rerun the parser. Keep certificate verification enabled. Do not substitute a stale static export or accept missing values as zero. No ECB data or new prices are inserted into production automatically.
 
 Device and notification tests are outside this work.
+
+## Reliable labels and a genuinely future test
+
+`build_labels.py --source <existing-audit> --output <private-output> --fetch-secondary` creates separate reference-return labels and checks exact USD crypto pairs against Kraken's free public daily candles. It never rewrites SignalOutcome or settles an ambiguous sports/event claim. Primary-only, corroborated and disputed labels remain distinct. Both venue endpoints must agree within 2% and produce the same +/-1% return class for corroboration. Daily labels overlap; row counts are not independent sample counts. ECB reference labels retain their date-only availability limitation and remain separate from crypto and original model claims.
+
+`train_forward.py` uses already-installed NumPy/scikit-learn locally, with no package installation or third-party model. It fits scaling only on each purged training prefix, compares bounded linear and shallow forest hypotheses on chronological development folds, and exports a JSON-only model. All history through 2026 is consumed development data; a development result is never a fresh-test accuracy result. Training artifacts are private source-derived research and must remain outside Git/customer distribution. Pure standard-library inference is checked against the installed trainer.
+
+The registered protocol is in `forward_protocol.json`: decision collection January 3–April 2, 2027 UTC, 30-day targets, metrics withheld until May 4. Stablecoin controls are separate. The model remains a hypothesis, including when it fails development baselines. There is no live-score promotion path.
+
+Operator entry points:
+
+```
+python freeze_forward.py --model <private-model.json> --root <new-private-run>
+python <new-private-run>/forward.py --root <new-private-run> --status
+python <new-private-run>/forward.py --root <new-private-run> --probe
+python <new-private-run>/forward.py --root <new-private-run>
+python <new-private-run>/forward.py --root <new-private-run> --report
+```
+
+Freeze only after testing, before the decision window opens. A run is never overwritten. Frozen model, protocol and inference-source hashes must match on every invocation. Forecasts and source bundles are published atomically without replacement; labels are separate, checksummed records. Only actually observed same-UTC-date inputs can produce a forecast. A missed forecast date cannot be reconstructed later and called fresh. Incomplete candles never become complete merely because a cached response aged. The collector uses at most two bounded batches per day and records errors/missing data explicitly; it has no credentials or application database access.
+
+The optional `register_forward.ps1` installs a named, limited **current-user** Windows task using an existing `pythonw.exe`. It checks eligibility hourly, does not wake the machine, stores no password and does not alter machine execution policy. Before the test starts it makes no data requests. The host must be running and the user logged in; missed days stay missing. Existing tasks are not overwritten by this installer. Status and Task Scheduler's result must be checked after installation. No always-on cloud availability is implied or purchased.
+
+`--probe` checks one real primary/secondary source pair without creating a forecast. `--report` does not read test labels before the release date. This is workflow separation, not encrypted storage or a security boundary against the machine owner. Do not inspect withheld labels to tune this candidate. Any later candidate needs a separately frozen, future experiment.
+
+Final diagnostics show capture/label coverage, missing and disputed labels, all-primary and corroborated-only accuracy, per-asset and balanced-class accuracy, all fixed-direction baselines and the frozen training-majority baseline. They do not count abstention/missing data as correct. A 90-day period has too few independent 30-day blocks for a reliable independent confidence interval; calibrated probability and production readiness remain false.

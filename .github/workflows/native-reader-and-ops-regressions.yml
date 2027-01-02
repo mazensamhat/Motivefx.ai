@@ -21,4 +21,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: npm --prefix web ci --include=dev
       - run: node --test tests/*.test.mjs scripts/*.test.cjs apps/site/scripts/*.test.mjs
+      - run: python3 -m unittest discover -s research/historical-validation -p "test_*.py"
       - run: pnpm --filter @motivefx/site exec tsc --noEmit --pretty false
