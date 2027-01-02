@@ -47,7 +47,7 @@ export function TabPredictions() {
       : "/predictions/markets?limit=20";
   const markets = useApi<{
     items: PredictionMarket[];
-    source?: "live" | "demo";
+    source?: "live" | "demo" | "unavailable";
     provider?: string | null;
     updatedAt?: string;
     error?: string | null;
@@ -173,7 +173,7 @@ export function TabPredictions() {
           <h2 className="card-title"><Globe size={18} /> Top markets</h2>
           {marketsUpdated && (
             <span className="card-meta" style={{ fontSize: "0.75rem", opacity: 0.7 }}>
-              {markets.data?.source === "live" ? "Polymarket Gamma" : "Sample"}
+              {markets.data?.source === "live" ? "Polymarket Gamma" : markets.data?.source === "demo" ? "Illustrative sample" : markets.data?.source === "unavailable" ? "Gamma unavailable" : "Source unknown"}
               {markets.data?.bitquery?.enabled && (markets.data.bitquery.count ?? 0) > 0
                 ? ` · Bitquery +${markets.data.bitquery.count}`
                 : ""}

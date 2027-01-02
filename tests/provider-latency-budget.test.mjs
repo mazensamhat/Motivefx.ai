@@ -1,12 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {loadSiteModule} from './load-site-module.mjs';
+const predictionReference=await loadSiteModule('../apps/site/src/lib/terminal/prediction-reference.ts');
 function clock(){let at=100000,id=0;const timers=new Map();return {globals:{Date:class extends Date{static now(){return at;}},setTimeout:(fn,ms)=>{timers.set(++id,{fn,due:at+ms});return id;},clearTimeout:i=>timers.delete(i)},jump(ms){at+=ms;},advance(ms){at+=ms;for(const [i,t]of [...timers])if(t.due<=at){timers.delete(i);t.fn();}},timers};}
 async function flush(){for(let i=0;i<30;i++)await Promise.resolve();}
 async function setup(fetcher,telemetry=async()=>{}){
  const c=clock(),events=[],requests=[];
  const helper=await loadSiteModule('../apps/site/src/lib/terminal/feeds/provider-json.ts',{},'',{...c.globals,AbortController,fetch:async(url,init)=>{requests.push({url,init});return fetcher(url,init);}});
- const module=await loadSiteModule('../apps/site/src/lib/terminal/feeds/index.ts',{'./provider-json':helper,'../market-truth':{getDataMode:()=> 'PRODUCTION',allowsDemoFeeds:m=>m!=='PRODUCTION'},'../provider-switches':{isProviderEnabled:()=>true},'../data-quality':{isOpenPrediction:()=>true},'../../ops/telemetry-envelope':{recordTelemetryDurable:async e=>{events.push(e);await telemetry(e);}},'../../../../../../packages/shared/src/insider-activity':{insiderActivity:()=>null}},'',{...c.globals,AbortController});
+ const module=await loadSiteModule('../apps/site/src/lib/terminal/feeds/index.ts',{'./provider-json':helper,'../market-truth':{getDataMode:()=> 'PRODUCTION',allowsDemoFeeds:m=>m!=='PRODUCTION'},'../provider-switches':{isProviderEnabled:()=>true},'../prediction-reference':predictionReference,'../data-quality':{isOpenPrediction:()=>true},'../../ops/telemetry-envelope':{recordTelemetryDurable:async e=>{events.push(e);await telemetry(e);}},'../../../../../../packages/shared/src/insider-activity':{insiderActivity:()=>null}},'',{...c.globals,AbortController});
  return {c,helper,module,events,requests};
 }
 const good=()=>Response.json([{symbol:'btc',name:'Bitcoin',total_volume:12000000,current_price:95000,price_change_percentage_24h:1}]);

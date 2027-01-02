@@ -262,6 +262,9 @@ async function persistSignalSnapshotOnce(input: {
   recordedAt: string;
 }): Promise<void> {
   const score = input.motiveSignal ?? 0;
+  // New contract-reference observations are first-write-wins. Legacy records
+  // and their historical identifiers are left on their existing path.
+  const immutableReference = input.ledgerId.startsWith("reference-v1|");
   // Preserve the engine's evidence confidence. Factor count is neither source
   // quality nor a calibrated likelihood, and used to force every five-factor row to 99.
   const conf = typeof input.evidenceConfidence === "number" && Number.isFinite(input.evidenceConfidence)
@@ -282,7 +285,7 @@ async function persistSignalSnapshotOnce(input: {
       signalEvidenceCount: input.signalEvidence.length,
       recordedAt: new Date(input.recordedAt),
     },
-    update: {
+    update: immutableReference ? {} : {
       motiveSignal: input.motiveSignal,
       confidence: conf,
       stance: classifyMotiveStance(score),
@@ -329,13 +332,15 @@ async function persistSignalSnapshotOnce(input: {
     await prisma.marketDnaSnapshot.upsert({
       where: { id: dnaId },
       create: { id: dnaId, ...dnaData },
-      update: dnaData,
+      update: immutableReference ? {} : dnaData,
     });
   } catch (error) {
     console.warn("[ops/durable] market DNA persist failed", error);
   }
 
-  if (input.motiveSignal != null) {
+  // A captured binary contract is not a declared Yes/No model forecast.
+  // Do not manufacture an ungradable price-direction claim from confluence.
+  if (input.motiveSignal != null && !immutableReference) {
     const outcomeId = `signal-outcome:${snap.id}:30:MARKET_OUTCOME_V4`;
     // The outcome id is deterministic, so concurrent serverless isolates can
     // attempt to seed the same row at the same time. Prisma upsert can still

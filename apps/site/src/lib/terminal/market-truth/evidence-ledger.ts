@@ -47,6 +47,7 @@ function signalObservationId(input: {
   motiveSignal?: number;
   engineVersion: string;
   observedAt: Date;
+  referenceIdentity?: string;
 }): string {
   // One logical symbol/score state gets one durable observation per UTC minute.
   // Feed evidence can jitter between concurrent requests; it must not create extra calibration votes.
@@ -58,7 +59,21 @@ function signalObservationId(input: {
     engineVersion: input.engineVersion,
     minuteBucket,
   });
-  return `${input.symbol.toUpperCase()}-${minuteBucket}-${shortHash(signature)}`;
+  const legacyId = `${input.symbol.toUpperCase()}-${minuteBucket}-${shortHash(signature)}`;
+  return input.referenceIdentity ? `reference-v1|${input.referenceIdentity}|${legacyId}` : legacyId;
+}
+
+/** Exact contract identity for new captured references; legacy keys stay unchanged. */
+function observationReference(evidence: MarketEvidence[]): string | undefined {
+  const identities = new Set<string>();
+  for (const row of evidence) {
+    if (row.market !== "predictions" || !row.value || typeof row.value !== "object") continue;
+    const reference = (row.value as Record<string, unknown>).inputReference as Record<string, unknown> | undefined;
+    if (reference?.schemaVersion !== "POLYMARKET_REFERENCE_V1" || reference.provider !== "polymarket_gamma" ||
+        typeof reference.marketId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(reference.marketId)) continue;
+    identities.add(`${reference.provider}|${reference.marketId}`);
+  }
+  return identities.size === 1 ? [...identities][0] : undefined;
 }
 
 export function recordSignalEvidence(input: {
@@ -74,8 +89,9 @@ export function recordSignalEvidence(input: {
   const observedAt = Number.isFinite(suppliedAt) && suppliedAt <= Date.now()+60_000 ? new Date(suppliedAt) : new Date();
   const engineVersion = input.engineVersion ?? MOTIVE_SIGNAL_ENGINE_VERSION;
   const symbol = input.symbol.toUpperCase();
+  const referenceIdentity = observationReference(input.evidence);
   if (input.observedAt) {
-    const id = signalObservationId({symbol,motiveSignal:input.motiveSignal,engineVersion,observedAt});
+    const id = signalObservationId({symbol,motiveSignal:input.motiveSignal,engineVersion,observedAt,referenceIdentity});
     const existing = ledger.find(entry => entry.ledgerId === id);
     if (existing) return existing;
   }
@@ -85,6 +101,7 @@ export function recordSignalEvidence(input: {
       motiveSignal: input.motiveSignal,
       engineVersion,
       observedAt,
+      referenceIdentity,
     }),
     recordedAt: observedAt.toISOString(),
     symbol,

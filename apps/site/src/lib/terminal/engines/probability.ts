@@ -1,3 +1,4 @@
+import type {BinaryMarketReference} from "../prediction-reference";
 import { allowsDemoFeeds } from "@/lib/terminal/market-truth";
 import {
   classifyMotiveStance,
@@ -8,6 +9,7 @@ import { OPPORTUNITY_RADAR_DEMO } from "@/lib/marketing-copy";
 import type { Direction, ProbabilityFactor, ProbabilityView } from "./types";
 
 type FeedOpp = {
+  outcomeReference?: BinaryMarketReference;
   id?: string;
   module?: string;
   symbol?: string;

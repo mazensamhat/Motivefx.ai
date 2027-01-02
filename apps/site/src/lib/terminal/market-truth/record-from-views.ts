@@ -1,3 +1,4 @@
+import type {BinaryMarketReference} from "../prediction-reference";
 /**
  * G1/G2 — persist Motive Signal evidence to the in-process ledger when views are built.
  */
@@ -6,7 +7,7 @@ import { allowsDemoFeeds } from "./data-mode";
 import { wrapMarketEvidence } from "./evidence";
 import { recordSignalEvidence } from "./evidence-ledger";
 
-type FeedOpp = { id?: string; symbol?: string; module?: string; dataQuality?: {provider:string;observedAt:string|null;freshness:string;kind:string} };
+type FeedOpp = { outcomeReference?:BinaryMarketReference; id?: string; symbol?: string; module?: string; dataQuality?: {provider:string;observedAt:string|null;freshness:string;kind:string} };
 function marketFor(module: string | undefined) {
   if (module === "crypto") return { market: "crypto" as const, group: "PRICE" as const };
   if (module === "betting") return { market: "sports" as const, group: "MARKET_CONSENSUS" as const };
@@ -34,19 +35,31 @@ export function recordProbabilityViewsToLedger(
     const symbol = resolveSymbol(view, opportunities);
     if (!symbol) continue;
 
-    const opportunity = opportunities.find((o) => String(o.id ?? o.symbol ?? "") === view.id.replace(/^opp-/, "") || String(o.symbol ?? "").toUpperCase() === symbol);
+    const exact = opportunities.filter(o => String(o.id ?? o.symbol ?? "") === view.id.replace(/^opp-/, ""));
+    const bySymbol = opportunities.filter(o => String(o.symbol ?? "").toUpperCase() === symbol && (!view.module || o.module === view.module));
+    const opportunity = exact.length === 1 ? exact[0] : exact.length > 1 ? undefined : bySymbol.length === 1 ? bySymbol[0] : undefined;
     const truth = marketFor(view.module ?? opportunity?.module);
     const quality = opportunity?.dataQuality;
     if (!demoMode && quality && (quality.freshness !== "fresh" || !quality.observedAt)) continue;
-    const evidence = (view.factors ?? []).map((f) =>
+    let inputReference: BinaryMarketReference | undefined;
+    const candidate = opportunity?.outcomeReference;
+    try {
+      if (view.module === "predictions" && candidate?.schemaVersion === "POLYMARKET_REFERENCE_V1" &&
+          Number.isFinite(Date.parse(candidate.receivedAt)) && Date.parse(candidate.receivedAt) <= Date.now() &&
+          new TextEncoder().encode(JSON.stringify(candidate)).length <= 4096) inputReference = candidate;
+    } catch { /* Invalid optional lineage must not become a guessed reference. */ }
+    // An unidentified/ambiguous contract must not become a new archived claim.
+    // Existing historical rows are preserved; no identity is reconstructed.
+    if (view.module === "predictions" && !inputReference?.marketId) continue;
+    const evidence = (view.factors ?? []).map((f, index) =>
       wrapMarketEvidence({
         id: `${view.id}-${f.key}`,
-        value: { factor: f.key, label: f.label, score: f.score, weight: f.weight },
+        value: { factor: f.key, label: f.label, score: f.score, weight: f.weight, ...(index === 0 && inputReference ? {inputReference} : {}) },
         sourceType: demoMode ? "DEMO" : quality?.kind === "derived" ? "DERIVED" : "MODEL",
         provider: "motive-signal-engine",
         market: truth.market,
         symbol,
-        sourceReference: opportunity?.id ?? view.id,
+        sourceReference: inputReference ? `polymarket_gamma:${inputReference.marketId}` : opportunity?.id ?? view.id,
         observedAt: quality?.observedAt ?? undefined,
         derived: Boolean(quality),
         group: truth.group,

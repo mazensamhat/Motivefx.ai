@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {loadSiteModule} from './load-site-module.mjs';
+const predictionReference=await loadSiteModule('../apps/site/src/lib/terminal/prediction-reference.ts');
 const stamp='2027-01-01T20:00:00.000Z';
 const row=(name,sportKey='americanfootball_nfl')=>({matchup:`${name} Away @ ${name} Home`,sportKey,sport:({americanfootball_nfl:'NFL',americanfootball_ncaaf:'NCAAF',basketball_nba:'NBA',basketball_wnba:'WNBA',basketball_ncaab:'NCAAB',icehockey_nhl:'NHL'}[sportKey]??'Other'),timestamp:stamp,line:{[`${name} Home`]:-110,[`${name} Away`]:100}});
 const game=(name,sportKey='americanfootball_nfl')=>({home_team:`${name} Home`,away_team:`${name} Away`,sport_key:sportKey,sport_title:sportKey==='americanfootball_nfl'?'NFL':'NBA',bookmakers:[{title:'QA Book',markets:[{key:'h2h',outcomes:[{name:`${name} Home`,price:-110},{name:`${name} Away`,price:100}]}]}]});
@@ -9,7 +10,7 @@ async function fixture(board,games=[],status=200,mode='PRODUCTION'){
  const feeds=await loadSiteModule('../apps/site/src/lib/terminal/feeds/index.ts',{
   './provider-json':{fetchProviderJson:()=>assert.fail('crypto provider must not run')},
   '../market-truth':{getDataMode:()=>mode,allowsDemoFeeds:value=>value!=='PRODUCTION'},
-  '../provider-switches':{isProviderEnabled:()=>true},'../data-quality':{isOpenPrediction:()=>true},
+  '../provider-switches':{isProviderEnabled:()=>true},'../prediction-reference':predictionReference,'../data-quality':{isOpenPrediction:()=>true},
   '../../ops/telemetry-envelope':{recordTelemetryDurable:async e=>events.push(e)},
   '../../../../../../packages/shared/src/insider-activity':{insiderActivity:()=>null},
  },'\nexport function seedFixture(key,value){lineMovesCache.set(key,{expires:Date.now()+600000,value});}',{

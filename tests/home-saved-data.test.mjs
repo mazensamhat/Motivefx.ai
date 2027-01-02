@@ -76,6 +76,12 @@ test('volume proxy drivers do not imply on-chain transfers or wallet clusters',a
  assert.equal(brief.opportunities[0].stars,null);
 });
 
+test('Today forwards supplied contract references without guessing a model outcome side',async()=>{
+ const reference={schemaVersion:'POLYMARKET_REFERENCE_V1',provider:'polymarket_gamma',marketId:'123',modelOutcomeTarget:null};
+ const f=await fixture({shared:async()=>({whales:[],lines:[],markets:[{market:'Controlled binary question?',platform:'Polymarket',yes:.3,no:.7,outcomeReference:reference,timestamp:new Date().toISOString()}],congressTrades:[],options:[],penny:[],collectedAt:new Date().toISOString()})});
+ const brief=await f.api.buildHomeBriefing({userId:'demo'});assert.equal(brief.opportunities[0].outcomeReference.marketId,'123');assert.equal(brief.opportunities[0].outcomeReference.modelOutcomeTarget,null);
+});
+
 test('Today retains actual source context without presenting heuristic weights as percentages',async()=>{
  const f=await fixture({count:1,shared:async()=>({whales:[],lines:[],markets:[],congressTrades:[],options:[{symbol:'NVDA',type:'call',volOiRatio:5,premium:50000,timestamp:new Date().toISOString()}],penny:[],collectedAt:new Date().toISOString()})});
  const brief=await f.api.buildHomeBriefing({userId:'owner'});

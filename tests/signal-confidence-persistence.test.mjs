@@ -41,3 +41,11 @@ for (const confidence of [0, 55, 78.5, 100, undefined, null, NaN, Infinity, -1, 
     assert.equal(f.outcomes[0].skipDuplicates, true);
   });
 }
+
+test('new contract references persist once without overwriting evidence or seeding an undeclared forecast',async()=>{
+ const f=fixture();
+ const evidence=[{market:'predictions',value:{factor:'desk',score:66,inputReference:{marketId:'123',modelOutcomeTarget:null}}}];
+ await f.persistSignalSnapshot({ledgerId:'reference-v1|polymarket_gamma|123|fixture',symbol:'QA contract',motiveSignal:66,evidenceConfidence:65,engineVersion:'fixture',evidence,signalEvidence:evidence,recordedAt:'2027-01-02T00:00:00Z'});
+ assert.equal(Object.keys(f.snapshots[0].update).length,0);assert.equal(Object.keys(f.dna[0].update).length,0);
+ assert.equal(JSON.parse(f.snapshots[0].create.evidenceJson)[0].value.inputReference.marketId,'123');assert.equal(f.outcomes.length,0);
+});

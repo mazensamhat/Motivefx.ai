@@ -454,6 +454,7 @@ export async function buildHomeBriefing(opts: {
     });
     opportunities.push({
       id: `pred-${m.slug || String(m.market)}`,
+      outcomeReference: m.outcomeReference,
       dataQuality: evidenceQuality("predictions", m as unknown as Record<string,unknown>, m.platform),
       module: "predictions",
       symbol: marketLabel,
