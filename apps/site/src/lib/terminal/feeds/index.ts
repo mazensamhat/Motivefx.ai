@@ -1,4 +1,5 @@
 import {fetchProviderJson} from "./provider-json";
+import {binaryQuote,captureBinaryReference,type BinaryMarketReference} from "../prediction-reference";
 import { allowsDemoFeeds, getDataMode, type DataMode } from "../market-truth";
 import type { LiveFeedResult } from "../market-truth";
 
@@ -426,7 +427,7 @@ export async function fetchWhaleAlerts(
 }
 
 export type FeedMeta = {
-  source: "live" | "demo";
+  source: "live" | "demo" | "unavailable";
   updatedAt: string;
   error?: string;
   /** Which odds / prediction vendor produced the board when source is live. */
@@ -490,6 +491,9 @@ export type MarketActivitySummary = {
 };
 
 export type PredictionMarketItem = {
+  outcomeReference?: BinaryMarketReference;
+  sourceType?: "LIVE" | "DEMO";
+  simulation?: boolean;
   market: string;
   platform: string;
   yes: number;
@@ -1862,26 +1866,12 @@ function categorizePolymarketTags(
   return { category: "politics", categoryLabel: "Politics & Elections" };
 }
 
-function parseOutcomeYes(raw: unknown): number {
-  try {
-    const prices = typeof raw === "string" ? (JSON.parse(raw) as unknown) : raw;
-    if (Array.isArray(prices) && prices.length) {
-      if(!["number","string"].includes(typeof prices[0]) || String(prices[0]).trim()==="")return NaN;
-      const n = Number(prices[0]);
-      return Number.isFinite(n) && n>=0 && n<=1 ? n : NaN;
-    }
-  } catch {
-    /* ok */
-  }
-  return NaN;
-}
-
 function isOpenChildMarket(m: Record<string, unknown>): boolean {
   return isOpenPrediction(m);
 }
 
 function pickOpenMarket(markets: Array<Record<string, unknown>>): Record<string, unknown> | null {
-  const open = markets.filter(isOpenChildMarket);
+  const open = markets.filter(m=>isOpenChildMarket(m)&&binaryQuote(m)!==null);
   if (!open.length) return null;
   open.sort((a, b) => Number(b.volume24hr ?? 0) - Number(a.volume24hr ?? 0));
   return open[0] ?? null;
@@ -1903,6 +1893,12 @@ async function fetchPredictionMarketsUncached(
   limit: number
 ): Promise<{ items: PredictionMarketItem[] } & FeedMeta> {
   const updatedAt = now();
+  const allowDemo = demoFeedsAllowed();
+  const unavailable = (reason: string): { items: PredictionMarketItem[] } & FeedMeta => ({
+    items: allowDemo ? demoPredictionMarkets().slice(0,limit).map(row=>({...row,sourceType:"DEMO" as const,simulation:true})) : [],
+    source: allowDemo ? "demo" : "unavailable", updatedAt, cacheTtlMs: POLYMARKET_CACHE_TTL_MS,
+    error: allowDemo ? `${reason} — showing explicitly illustrative sample markets.` : `${reason}. Prediction market data is unavailable.`,
+  });
   const startedAt = Date.now();
   try {
     const url = new URL("https://gamma-api.polymarket.com/events");
@@ -1926,24 +1922,20 @@ async function fetchPredictionMarketsUncached(
       res.ok ? undefined : `HTTP_${res.status}`
     );
     if (!res.ok) {
-      return {
-        items: demoPredictionMarkets().slice(0, limit),
-        source: "demo",
-        updatedAt,
-        provider: undefined,
-        cacheTtlMs: POLYMARKET_CACHE_TTL_MS,
-        error: `Polymarket Gamma HTTP ${res.status} — showing sample markets.`,
-      };
+      return unavailable(`Polymarket Gamma HTTP ${res.status}`);
     }
     const events = (await res.json()) as Array<Record<string, unknown>>;
     const items: PredictionMarketItem[] = [];
     for (const ev of events) {
+      if (!ev || typeof ev !== "object" || Array.isArray(ev)) continue;
       if (!isOpenPrediction(ev)) continue;
-      const markets = (ev.markets as Array<Record<string, unknown>>) ?? [];
+      const markets = Array.isArray(ev.markets) ? ev.markets.filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === "object" && !Array.isArray(m)) : [];
       const m = pickOpenMarket(markets);
       if (!m) continue;
-      const yes = parseOutcomeYes(m.outcomePrices);
-      if (!Number.isFinite(yes) || yes < 0 || yes > 1) continue;
+      const quote = binaryQuote(m);
+      if (!quote) continue;
+      const yes = quote.yes;
+      const receivedAt = now();
       const vol = Number(m.volume24hr ?? ev.volume24hr ?? 0);
       const question = String(m.question ?? ev.title ?? "—");
       const cats = categorizePolymarketTags(
@@ -1954,24 +1946,20 @@ async function fetchPredictionMarketsUncached(
         market: question,
         platform: "Polymarket",
         yes,
-        no: Math.round((1 - yes) * 1000) / 1000,
+        no: quote.no,
+        outcomeReference: captureBinaryReference(ev,m,receivedAt) ?? undefined,
+        sourceType: "LIVE", simulation: false,
         volume24h: formatUsdVolume(vol),
         category: cats.category,
         categoryLabel: cats.categoryLabel,
         slug: String(m.slug ?? ev.slug ?? ""),
-        timestamp: updatedAt,
+        timestamp: receivedAt,
         endDate: typeof m.endDate === "string" ? m.endDate : typeof ev.endDate === "string" ? ev.endDate : undefined,
       });
       if (items.length >= limit) break;
     }
     if (!items.length) {
-      return {
-        items: demoPredictionMarkets().slice(0, limit),
-        source: "demo",
-        updatedAt,
-        cacheTtlMs: POLYMARKET_CACHE_TTL_MS,
-        error: "No open Polymarket markets in feed — showing sample markets.",
-      };
+      return unavailable("No open unambiguous binary markets in feed");
     }
     return {
       items,
@@ -1987,13 +1975,7 @@ async function fetchPredictionMarketsUncached(
       startedAt,
       err instanceof DOMException && err.name === "TimeoutError" ? "TIMEOUT" : "NETWORK_ERROR"
     );
-    return {
-      items: demoPredictionMarkets().slice(0, limit),
-      source: "demo",
-      updatedAt,
-      cacheTtlMs: POLYMARKET_CACHE_TTL_MS,
-      error: err instanceof Error ? err.message : "Polymarket unavailable — showing sample markets.",
-    };
+    return unavailable("Polymarket request failed");
   }
 }
 
@@ -2006,7 +1988,7 @@ export async function fetchPredictionMarketsWithMeta(
 ): Promise<{ items: PredictionMarketItem[] } & FeedMeta> {
   const slate = await withTtlCache(
     predictionMarketsCache,
-    POLYMARKET_SLATE_KEY,
+    `${POLYMARKET_SLATE_KEY}:${getDataMode()}`,
     POLYMARKET_CACHE_TTL_MS,
     () => fetchPredictionMarketsUncached(POLYMARKET_SLATE_LIMIT)
   );

@@ -120,6 +120,14 @@ function setupLedgerHarness(persisted) {
   };
 }
 
+test("same-question contract references keep distinct identities and cached repeat observations stay single",async(t)=>{
+ const persisted=[];setupLedgerHarness(persisted);installMockDate(t,'2027-01-02T00:00:00Z');
+ const ledger=await loadLedgerModule('reference-contract-dedupe');
+ const input=id=>({symbol:'Same question?',motiveSignal:66,evidenceConfidence:65,observedAt:'2027-01-02T00:00:00Z',evidence:[evidence('ref',{market:'predictions',value:{inputReference:{schemaVersion:'POLYMARKET_REFERENCE_V1',provider:'polymarket_gamma',marketId:id}}})]});
+ const first=ledger.recordSignalEvidence(input('123')),second=ledger.recordSignalEvidence(input('456')),repeat=ledger.recordSignalEvidence(input('123'));
+ await ledger.flushSignalEvidencePersistence();assert.notEqual(first.ledgerId,second.ledgerId);assert.equal(first.ledgerId,repeat.ledgerId);assert.match(first.ledgerId,/^reference-v1\|polymarket_gamma\|123\|/);assert.equal(persisted.length,2);
+});
+
 test("cached source observations retain their original timestamp and persist once", async (t) => {
   const persisted=[];
   setupLedgerHarness(persisted);
